@@ -2184,7 +2184,7 @@ export class MockErpService implements IErpService {
         return { ok: false, error: { code: 'VALIDATION_ERROR', message: 'purchase.paidExceedsTotal' } };
       }
 
-      if (paidPaisa > 0) {
+      if (paidPaisa > 0 && payAccount.code !== '1000') {
         const cashBal = this.getAccountBalancePaisa(record, payAccount.code, parsed.data.date);
         if (paidPaisa > cashBal) {
           return { ok: false, error: { code: 'VALIDATION_ERROR', message: 'purchase.insufficientFunds' } };

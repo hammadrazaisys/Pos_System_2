@@ -164,4 +164,58 @@ describe('Batch 11: Home Dashboard, Charges Reason, Purchase/Sale Edit & CashMem
     expect(screen.getByText('Rev #1')).toBeInTheDocument();
     expect(screen.getByText(/Original Posted Invoice/i)).toBeInTheDocument();
   });
+
+  it('keeps Cash & Bank Accounts free of removed COA/GL navigation, shows cash deficit, and opens inline history', async () => {
+    const user = userEvent.setup();
+    const supRes = await erpService.listContacts('supplier');
+    const prodRes = await erpService.listProducts();
+    const settingsRes = await erpService.getSettings();
+    const supplier = supRes.ok ? supRes.data[0]! : null;
+    const product = prodRes.ok ? prodRes.data[0]! : null;
+    const settings = settingsRes.ok ? settingsRes.data : null;
+    expect(supplier && product && settings).toBeTruthy();
+
+    // Post cash purchase exceeding opening cash to verify signed cash deficit display
+    const overCashPur = await erpService.postPurchase(
+      {
+        contactId: supplier!.id,
+        supplierRef: 'BANK-DEF-1',
+        date: settings!.businessDate,
+        paymentAccountCode: '1000',
+        billDiscountPct: '0',
+        charges: '0',
+        paidAmount: '500000',
+        note: '',
+        items: [
+          {
+            productId: product!.id,
+            entryUnit: product!.unit,
+            paidQty: '100',
+            bonusQty: '0',
+            ratePerEnteredUnit: '5000',
+            discountPct: '0',
+            discountAmount: '0',
+          },
+        ],
+      },
+      { requestId: createRequestId() },
+    );
+    expect(overCashPur.ok).toBe(true);
+    if (!overCashPur.ok) return;
+
+    window.location.hash = '#/accounts/cash-bank-accounts';
+    render(<App />);
+
+    expect(await screen.findByText('Cash & Bank Balances')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Chart of Accounts' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Recorded cash deficit')).toBeInTheDocument();
+
+    const ledgerBtns = screen.getAllByRole('button', { name: 'Ledger' });
+    await user.click(ledgerBtns[0]!);
+    expect(await screen.findByText(/Cash in Hand — Transaction history/i)).toBeInTheDocument();
+    expect(screen.getByText(overCashPur.data.ref)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText(/Cash in Hand — Transaction history/i)).not.toBeInTheDocument();
+  });
 });
