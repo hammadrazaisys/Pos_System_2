@@ -5,7 +5,8 @@ import { getElectronDesktop } from '@/lib/desktopBridge';
  * Centralized typed client for the local loopback ERP backend.
  *
  * - No business data is ever cached or persisted here; SQLite behind the backend is authoritative.
- * - Only the session token is kept, in sessionStorage (cleared when the window/app closes).
+ * - Only the session token is kept in localStorage so active operators stay logged in across
+ *   reloads/restarts until they explicitly log out or their sliding session expires.
  * - Mutations are never retried automatically: after an uncertain response the caller may resubmit
  *   with the SAME request id, which the backend replays idempotently instead of posting twice.
  */
@@ -39,9 +40,19 @@ let memoryToken: string | null = null;
 export function getSessionToken(): string | null {
   if (memoryToken) return memoryToken;
   try {
-    memoryToken = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    memoryToken = window.localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (!memoryToken) {
+      memoryToken = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
+      if (memoryToken) {
+        window.localStorage.setItem(TOKEN_STORAGE_KEY, memoryToken);
+      }
+    }
   } catch {
-    memoryToken = null;
+    try {
+      memoryToken = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    } catch {
+      memoryToken = null;
+    }
   }
   return memoryToken;
 }
@@ -50,12 +61,22 @@ export function setSessionToken(token: string | null): void {
   memoryToken = token;
   try {
     if (token) {
-      window.sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+      window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+      window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     } else {
+      window.localStorage.removeItem(TOKEN_STORAGE_KEY);
       window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     }
   } catch {
-    // sessionStorage unavailable: the in-memory token still works for this window.
+    try {
+      if (token) {
+        window.sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+      } else {
+        window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      }
+    } catch {
+      // Storage unavailable: the in-memory token still works for this window.
+    }
   }
 }
 
@@ -228,6 +249,14 @@ function handleUnauthorized(error: ServiceError, options: ApiRequestOptions): vo
   }
 }
 
+function applyRefreshedToken(response: Response, options: ApiRequestOptions): void {
+  if (options.anonymous || options.silentAuthFailure) return;
+  const refreshedToken = response.headers.get('X-Refreshed-Token');
+  if (refreshedToken && refreshedToken.trim().length > 0) {
+    setSessionToken(refreshedToken.trim());
+  }
+}
+
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<ServiceResult<T>> {
   const fetched = await performFetch(path, options, 'application/json');
   if (!('response' in fetched)) return fetched;
@@ -238,6 +267,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     if (response.status === 401) handleUnauthorized(failure.error, options);
     return failure;
   }
+  applyRefreshedToken(response, options);
   if (response.status === 204) {
     return { ok: true, data: undefined as T };
   }
@@ -266,6 +296,7 @@ export async function apiDownload(
     if (response.status === 401) handleUnauthorized(failure.error, options);
     return failure;
   }
+  applyRefreshedToken(response, options);
   try {
     const blob = await response.blob();
     const disposition = response.headers.get('Content-Disposition') ?? '';

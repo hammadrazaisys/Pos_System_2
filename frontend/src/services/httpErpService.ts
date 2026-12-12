@@ -159,7 +159,11 @@ function validateInput<TSchema extends z.ZodTypeAny>(
 
 function readLoggedInAt(): string {
   try {
-    return window.sessionStorage.getItem(LOGGED_IN_AT_KEY) ?? new Date().toISOString();
+    return (
+      window.localStorage.getItem(LOGGED_IN_AT_KEY) ??
+      window.sessionStorage.getItem(LOGGED_IN_AT_KEY) ??
+      new Date().toISOString()
+    );
   } catch {
     return new Date().toISOString();
   }
@@ -167,8 +171,13 @@ function readLoggedInAt(): string {
 
 function writeLoggedInAt(value: string | null): void {
   try {
-    if (value) window.sessionStorage.setItem(LOGGED_IN_AT_KEY, value);
-    else window.sessionStorage.removeItem(LOGGED_IN_AT_KEY);
+    if (value) {
+      window.localStorage.setItem(LOGGED_IN_AT_KEY, value);
+      window.sessionStorage.removeItem(LOGGED_IN_AT_KEY);
+    } else {
+      window.localStorage.removeItem(LOGGED_IN_AT_KEY);
+      window.sessionStorage.removeItem(LOGGED_IN_AT_KEY);
+    }
   } catch {
     // Non-authoritative display value only.
   }

@@ -100,7 +100,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         }
         callback(new Error('Not allowed by CORS'));
       },
-      exposedHeaders: ['Content-Disposition', 'X-Backup-Checksum-Sha256'],
+      exposedHeaders: ['Content-Disposition', 'X-Backup-Checksum-Sha256', 'X-Refreshed-Token'],
     }),
   );
 

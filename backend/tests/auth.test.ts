@@ -214,4 +214,75 @@ describe('Authentication, first-run owner setup, and session lifecycle', () => {
     expect(blocked.status).toBe(429);
     expect(blocked.body.code).toBe('RATE_LIMITED');
   });
+
+  it('supports sliding token renewal, explicit /api/auth/refresh, max session cap, and logout revocation', async () => {
+    await request(app).post('/api/auth/setup-owner').send({
+      displayName: 'Store Owner',
+      username: 'owner',
+      password: 'OwnerPass#2026',
+      confirmPassword: 'OwnerPass#2026',
+    });
+
+    const loginRes = await request(app).post('/api/auth/login').send({
+      username: 'owner',
+      password: 'OwnerPass#2026',
+    });
+    expect(loginRes.status).toBe(200);
+    const token1 = loginRes.body.token as string;
+    const sessionId = loginRes.body.sessionId as string;
+
+    // Move expiresAt into the second half of the 8h window (2h remaining < 4h threshold)
+    const twoHoursFromNow = new Date(Date.now() + 2 * 60 * 60 * 1000);
+    await prisma.authSession.update({
+      where: { id: sessionId },
+      data: { expiresAt: twoHoursFromNow },
+    });
+
+    const meRes = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${token1}`);
+    expect(meRes.status).toBe(200);
+    const refreshedFromHeader = meRes.headers['x-refreshed-token'] as string | undefined;
+    expect(refreshedFromHeader).toBeTruthy();
+    expect(new Date(meRes.body.expiresAt).getTime()).toBeGreaterThan(twoHoursFromNow.getTime());
+
+    // Explicit /api/auth/refresh issues a fresh active token
+    const refreshRes = await request(app)
+      .post('/api/auth/refresh')
+      .set('Authorization', `Bearer ${refreshedFromHeader!}`);
+    expect(refreshRes.status).toBe(200);
+    expect(refreshRes.body.token).toEqual(expect.any(String));
+    expect(refreshRes.body.sessionId).toBe(sessionId);
+
+    // Explicit logout revokes session so neither old nor refreshed tokens work
+    const logoutRes = await request(app)
+      .post('/api/auth/logout')
+      .set('Authorization', `Bearer ${refreshRes.body.token}`);
+    expect(logoutRes.status).toBe(200);
+
+    const reuseOld = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${token1}`);
+    expect(reuseOld.status).toBe(401);
+
+    const reuseRefreshed = await request(app)
+      .post('/api/auth/refresh')
+      .set('Authorization', `Bearer ${refreshRes.body.token}`);
+    expect(reuseRefreshed.status).toBe(401);
+
+    // Absolute SESSION_MAX_AGE cap rejects sessions older than max age even if expiresAt is future
+    const login2 = await request(app).post('/api/auth/login').send({
+      username: 'owner',
+      password: 'OwnerPass#2026',
+    });
+    expect(login2.status).toBe(200);
+    await prisma.authSession.update({
+      where: { id: login2.body.sessionId },
+      data: { createdAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) },
+    });
+    const overMaxAge = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${login2.body.token}`);
+    expect(overMaxAge.status).toBe(401);
+  });
 });

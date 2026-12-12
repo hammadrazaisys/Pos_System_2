@@ -10,6 +10,7 @@ import {
   getSetupStatus,
   loginWithPassword,
   logoutSession,
+  refreshActiveSession,
   setupOwner,
 } from './auth.service';
 
@@ -121,6 +122,32 @@ export function createAuthRouter(options: AuthRouterOptions): Router {
       sessionId: auth.sessionId,
       expiresAt: auth.expiresAt,
     });
+  });
+
+  /**
+   * @openapi
+   * /api/auth/refresh:
+   *   post:
+   *     summary: Slide active session expiration forward (within absolute max age) and issue a fresh token
+   *     responses:
+   *       200:
+   *         description: Refreshed JWT session
+   *       401:
+   *         description: Session expired or revoked
+   */
+  router.post('/refresh', requireAuth, async (req, res, next) => {
+    try {
+      const auth = req.auth!;
+      const result = await refreshActiveSession({
+        sessionId: auth.sessionId,
+        userId: auth.userId,
+        ipAddress: req.ip ?? null,
+        requestId: extractRequestId(req),
+      });
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
   });
 
   /**

@@ -222,8 +222,11 @@ export async function loginWithPassword(
   }
 
   const sessionId = crypto.randomUUID();
+  const nowMs = Date.now();
   const ttlMs = parseDurationToMs(env.JWT_EXPIRES_IN);
-  const expiresAt = new Date(Date.now() + ttlMs);
+  const maxAgeMs = parseDurationToMs(env.SESSION_MAX_AGE);
+  const effectiveTtlMs = Math.max(1000, Math.min(ttlMs, maxAgeMs));
+  const expiresAt = new Date(nowMs + effectiveTtlMs);
 
   await runInTransaction(async (tx) => {
     await tx.authSession.create({
@@ -249,12 +252,15 @@ export async function loginWithPassword(
     });
   });
 
-  const token = signAccessToken({
-    sub: user.id,
-    jti: sessionId,
-    tv: user.tokenVersion,
-    username: user.username,
-  });
+  const token = signAccessToken(
+    {
+      sub: user.id,
+      jti: sessionId,
+      tv: user.tokenVersion,
+      username: user.username,
+    },
+    Math.max(1, Math.floor(effectiveTtlMs / 1000)),
+  );
 
   const privileges = filterAssignablePrivileges(user.permissions.map((p) => p.routeId));
 
@@ -269,6 +275,86 @@ export async function loginWithPassword(
       isProtectedOwner: user.isProtectedOwner,
       privileges,
       loggedInAt: new Date().toISOString(),
+    },
+  };
+}
+
+export async function refreshActiveSession(ctx: {
+  sessionId: string;
+  userId: string;
+  ipAddress?: string | null;
+  requestId?: string | null;
+}): Promise<LoginResult> {
+  const session = await prisma.authSession.findUnique({
+    where: { id: ctx.sessionId },
+    include: {
+      user: {
+        include: {
+          permissions: {
+            select: { routeId: true },
+          },
+        },
+      },
+    },
+  });
+
+  const nowMs = Date.now();
+  const maxAgeMs = parseDurationToMs(env.SESSION_MAX_AGE);
+  const ttlMs = parseDurationToMs(env.JWT_EXPIRES_IN);
+
+  if (!session || session.userId !== ctx.userId) {
+    throw unauthorizedError('auth.invalidOrExpiredToken');
+  }
+  if (!session.user.active) {
+    throw forbiddenError('login.inactiveUser');
+  }
+  if (
+    session.revokedAt !== null ||
+    session.expiresAt.getTime() <= nowMs ||
+    session.createdAt.getTime() + maxAgeMs <= nowMs
+  ) {
+    throw unauthorizedError('auth.sessionExpired');
+  }
+  if (session.tokenVersion !== session.user.tokenVersion) {
+    throw unauthorizedError('auth.sessionInvalidated');
+  }
+
+  const targetExpiresMs = Math.min(nowMs + ttlMs, session.createdAt.getTime() + maxAgeMs);
+  const expiresAt = new Date(targetExpiresMs);
+
+  const updated = await prisma.authSession.updateMany({
+    where: { id: session.id, userId: session.userId, revokedAt: null },
+    data: {
+      expiresAt,
+      lastSeenAt: new Date(nowMs),
+    },
+  });
+  if (updated.count === 0) {
+    throw unauthorizedError('auth.sessionExpired');
+  }
+
+  const token = signAccessToken(
+    {
+      sub: session.user.id,
+      jti: session.id,
+      tv: session.user.tokenVersion,
+      username: session.user.username,
+    },
+    Math.max(1, Math.floor((targetExpiresMs - nowMs) / 1000)),
+  );
+  const privileges = filterAssignablePrivileges(session.user.permissions.map((p) => p.routeId));
+
+  return {
+    token,
+    sessionId: session.id,
+    expiresAt: expiresAt.toISOString(),
+    user: {
+      userId: session.user.id,
+      username: session.user.username,
+      displayName: session.user.displayName,
+      isProtectedOwner: session.user.isProtectedOwner,
+      privileges,
+      loggedInAt: session.createdAt.toISOString(),
     },
   };
 }

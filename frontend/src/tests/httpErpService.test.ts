@@ -226,5 +226,26 @@ describe('I1 HTTP ERP service (local backend adapter)', () => {
     const res = await new HttpErpService().logout({ requestId: 'bye' });
     expect(res.ok).toBe(true);
     expect(getSessionToken()).toBeNull();
+    expect(window.localStorage.getItem('isysware.erp.sessionToken')).toBeNull();
+    expect(window.sessionStorage.getItem('isysware.erp.sessionToken')).toBeNull();
+  });
+
+  it('persists session token in localStorage and automatically applies X-Refreshed-Token', async () => {
+    setSessionToken('initial-tok');
+    expect(window.localStorage.getItem('isysware.erp.sessionToken')).toBe('initial-tok');
+
+    responder = () =>
+      new Response(JSON.stringify({ user: { userId: 'owner' } }), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Refreshed-Token': 'rotated-tok',
+        },
+      });
+
+    const res = await apiRequest('/api/auth/me');
+    expect(res.ok).toBe(true);
+    expect(getSessionToken()).toBe('rotated-tok');
+    expect(window.localStorage.getItem('isysware.erp.sessionToken')).toBe('rotated-tok');
   });
 });

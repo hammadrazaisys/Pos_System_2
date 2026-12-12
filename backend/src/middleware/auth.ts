@@ -1,8 +1,10 @@
 import { NextFunction, Request, Response } from 'express';
 import { forbiddenError, unauthorizedError } from '../common/errors/AppError';
-import { verifyAccessToken } from '../common/security/jwt';
+import { signAccessToken, verifyAccessToken } from '../common/security/jwt';
+import { env } from '../config/env';
 import { prisma } from '../lib/prisma';
 import { recordAudit } from '../modules/audit/audit.service';
+import { parseDurationToMs } from '../modules/auth/auth.service';
 import { filterAssignablePrivileges, isRouteAllowed, type RouteId } from '../shared';
 
 function extractBearerToken(req: Request): string | null {
@@ -22,7 +24,7 @@ export function extractRequestId(req: Request): string | null {
 
 export async function requireAuth(
   req: Request,
-  _res: Response,
+  res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
@@ -63,7 +65,14 @@ export async function requireAuth(
       return;
     }
 
-    if (session.revokedAt !== null || session.expiresAt.getTime() <= Date.now()) {
+    const nowMs = Date.now();
+    const maxAgeMs = parseDurationToMs(env.SESSION_MAX_AGE);
+
+    if (
+      session.revokedAt !== null ||
+      session.expiresAt.getTime() <= nowMs ||
+      session.createdAt.getTime() + maxAgeMs <= nowMs
+    ) {
       next(unauthorizedError('auth.sessionExpired'));
       return;
     }
@@ -74,6 +83,42 @@ export async function requireAuth(
     ) {
       next(unauthorizedError('auth.sessionInvalidated'));
       return;
+    }
+
+    let effectiveExpiresAt = session.expiresAt;
+    const isAuthLifecyclePath =
+      req.originalUrl.startsWith('/api/auth/logout') ||
+      req.originalUrl.startsWith('/api/auth/refresh');
+
+    if (!isAuthLifecyclePath) {
+      const ttlMs = parseDurationToMs(env.JWT_EXPIRES_IN);
+      const remainingMs = session.expiresAt.getTime() - nowMs;
+      const targetExpiresMs = Math.min(nowMs + ttlMs, session.createdAt.getTime() + maxAgeMs);
+      const minGainMs = Math.min(60_000, Math.floor(ttlMs / 4));
+
+      if (remainingMs <= Math.floor(ttlMs / 2) && targetExpiresMs > session.expiresAt.getTime() + minGainMs) {
+        const nextExpiresAt = new Date(targetExpiresMs);
+        const updated = await prisma.authSession.updateMany({
+          where: { id: session.id, userId: session.user.id, revokedAt: null },
+          data: {
+            expiresAt: nextExpiresAt,
+            lastSeenAt: new Date(nowMs),
+          },
+        });
+        if (updated.count > 0) {
+          effectiveExpiresAt = nextExpiresAt;
+          const refreshedToken = signAccessToken(
+            {
+              sub: session.user.id,
+              jti: session.id,
+              tv: session.user.tokenVersion,
+              username: session.user.username,
+            },
+            Math.max(1, Math.floor((targetExpiresMs - nowMs) / 1000)),
+          );
+          res.setHeader('X-Refreshed-Token', refreshedToken);
+        }
+      }
     }
 
     const privileges = filterAssignablePrivileges(
@@ -87,7 +132,7 @@ export async function requireAuth(
       displayName: session.user.displayName,
       isProtectedOwner: session.user.isProtectedOwner,
       privileges,
-      expiresAt: session.expiresAt.toISOString(),
+      expiresAt: effectiveExpiresAt.toISOString(),
     };
 
     next();

@@ -33,6 +33,7 @@ export interface EnvConfig {
   RESOLVED_DATABASE_URL: string;
   JWT_SECRET: string;
   JWT_EXPIRES_IN: string;
+  SESSION_MAX_AGE: string;
   LOGIN_RATE_LIMIT_WINDOW_MS: number;
   LOGIN_RATE_LIMIT_MAX: number;
   NODE_ENV: 'development' | 'production' | 'test';
@@ -105,7 +106,8 @@ const envSchema = Joi.object({
       'string.min': '"JWT_SECRET" must be at least 16 characters',
       'any.invalid': '"JWT_SECRET" must not use a placeholder value in production',
     }),
-  JWT_EXPIRES_IN: Joi.string().trim().min(2).default('8h'),
+  JWT_EXPIRES_IN: Joi.string().trim().min(2).default('7d'),
+  SESSION_MAX_AGE: Joi.string().trim().min(2).default('30d'),
   LOGIN_RATE_LIMIT_WINDOW_MS: Joi.number().integer().min(1000).default(900000),
   LOGIN_RATE_LIMIT_MAX: Joi.number().integer().min(1).default(10),
   NODE_ENV: Joi.string().valid('development', 'production', 'test').default('development'),
@@ -131,6 +133,7 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv): EnvConfig {
     RESOLVED_DATABASE_URL: resolveSqliteDatabaseUrl(value.DATABASE_URL as string),
     JWT_SECRET: value.JWT_SECRET as string,
     JWT_EXPIRES_IN: value.JWT_EXPIRES_IN as string,
+    SESSION_MAX_AGE: value.SESSION_MAX_AGE as string,
     LOGIN_RATE_LIMIT_WINDOW_MS: value.LOGIN_RATE_LIMIT_WINDOW_MS as number,
     LOGIN_RATE_LIMIT_MAX: value.LOGIN_RATE_LIMIT_MAX as number,
     NODE_ENV: value.NODE_ENV as EnvConfig['NODE_ENV'],
