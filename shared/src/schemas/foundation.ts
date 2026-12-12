@@ -29,6 +29,22 @@ export const ownerSetupSchema = z
 
 export type OwnerSetupInput = z.infer<typeof ownerSetupSchema>;
 
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'validation.passwordRequired'),
+    newPassword: z
+      .string()
+      .min(6, 'utilities.passwordMinLength')
+      .max(128, 'auth.passwordMaxLength'),
+    confirmPassword: z.string().min(1, 'utilities.passwordMismatch'),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'utilities.passwordMismatch',
+    path: ['confirmPassword'],
+  });
+
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
 export const isValidIanaTimezone = (tz: string): boolean => {
   if (!tz || !tz.trim()) return false;
   try {

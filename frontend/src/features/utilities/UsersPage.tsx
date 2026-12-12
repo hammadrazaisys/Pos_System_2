@@ -34,6 +34,12 @@ export function UsersPage() {
   const [recentlyCreatedUser, setRecentlyCreatedUser] = React.useState<DemoUser | null>(null);
   const [saving, setSaving] = React.useState(false);
 
+  const [currentPassword, setCurrentPassword] = React.useState('');
+  const [newOwnPassword, setNewOwnPassword] = React.useState('');
+  const [confirmOwnPassword, setConfirmOwnPassword] = React.useState('');
+  const [ownPassError, setOwnPassError] = React.useState<string | null>(null);
+  const [changingOwnPass, setChangingOwnPass] = React.useState(false);
+
   const loadData = React.useCallback(async () => {
     setLoading(true);
     try {
@@ -107,9 +113,92 @@ export function UsersPage() {
     }
   }
 
+  async function handleChangeOwnPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setOwnPassError(null);
+    setChangingOwnPass(true);
+    try {
+      const res = await erpService.changePassword(
+        {
+          currentPassword,
+          newPassword: newOwnPassword,
+          confirmPassword: confirmOwnPassword,
+        },
+        { requestId: createRequestId() },
+      );
+      if (!res.ok) {
+        setOwnPassError(t(res.error.message, res.error.message));
+        return;
+      }
+      setCurrentPassword('');
+      setNewOwnPassword('');
+      setConfirmOwnPassword('');
+      showToast(t('utilities.passwordChangedSuccess'), 'success');
+    } finally {
+      setChangingOwnPass(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <PageHeader title={t('routes.users')} subtitle={t('utilities.usersSubtitle')} />
+
+      <Panel title={t('utilities.changeMyPassword')} padded>
+        <form onSubmit={handleChangeOwnPassword} className="space-y-4">
+          <div className="rounded-[6px] border border-brand-border bg-brand-tint px-3 py-2 text-[12px] text-table-head-text">
+            {t('utilities.changeOwnPasswordBanner')}
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-3">
+            <FormField label={t('utilities.currentPassword')} htmlFor="own-cur-pass" required>
+              <Input
+                id="own-cur-pass"
+                type="password"
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                required
+              />
+            </FormField>
+
+            <FormField label={t('utilities.newPassword')} htmlFor="own-new-pass" required>
+              <Input
+                id="own-new-pass"
+                type="password"
+                autoComplete="new-password"
+                value={newOwnPassword}
+                placeholder={t('utilities.passwordMinHint')}
+                onChange={(e) => setNewOwnPassword(e.target.value)}
+                required
+              />
+            </FormField>
+
+            <FormField label={t('utilities.confirmNewPassword')} htmlFor="own-confirm-pass" required>
+              <Input
+                id="own-confirm-pass"
+                type="password"
+                autoComplete="new-password"
+                value={confirmOwnPassword}
+                onChange={(e) => setConfirmOwnPassword(e.target.value)}
+                required
+              />
+            </FormField>
+          </div>
+
+          {ownPassError ? (
+            <div role="alert" className="text-[12.5px] font-medium text-danger">
+              {ownPassError}
+            </div>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="submit" variant="primary" disabled={changingOwnPass}>
+              <KeyRound className="h-4 w-4" />
+              <span>{t('utilities.changePasswordBtn')}</span>
+            </Button>
+          </div>
+        </form>
+      </Panel>
 
       <Panel title={editId ? t('utilities.editUser') : t('utilities.createNewUser')} padded>
         <form onSubmit={handleSubmit} className="space-y-4">

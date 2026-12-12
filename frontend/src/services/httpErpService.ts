@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import {
   ALL_UNITS,
+  changePasswordSchema,
   companyProfileSchema,
   contactUpsertSchema,
   dayEndCloseSchema,
@@ -38,6 +39,7 @@ import {
   type BootstrapPayload,
   type BulkImportResult,
   type BulkImportRowInput,
+  type ChangePasswordInput,
   type ChartAccount,
   type CommandMeta,
   type CompanyProfileInput,
@@ -279,6 +281,23 @@ export class HttpErpService implements IErpService {
       body: valid.data,
       requestId: meta?.requestId,
       anonymous: true,
+    });
+    if (!result.ok) return failure(result);
+    setSessionToken(result.data.token);
+    writeLoggedInAt(result.data.user.loggedInAt);
+    return { ok: true, data: result.data.user };
+  }
+
+  async changePassword(
+    input: ChangePasswordInput,
+    meta?: CommandMeta,
+  ): Promise<ServiceResult<AuthSession>> {
+    const valid = validateInput(changePasswordSchema, input);
+    if (!valid.ok) return valid;
+    const result = await apiRequest<{ token: string; user: AuthSession }>('/api/auth/change-password', {
+      method: 'POST',
+      body: valid.data,
+      requestId: meta?.requestId,
     });
     if (!result.ok) return failure(result);
     setSessionToken(result.data.token);

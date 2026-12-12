@@ -51,6 +51,7 @@ import type {
   WorkspaceSettings,
 } from '../types/domain';
 import type {
+  ChangePasswordInput,
   CompanyProfileInput,
   LanguageSettingsInput,
   LoginInput,
@@ -112,6 +113,7 @@ export interface IErpService {
   /** One-time creation of the protected Owner on a new installation. Rejected once an owner exists. */
   setupOwner(input: OwnerSetupInput, meta?: CommandMeta): Promise<ServiceResult<void>>;
   login(input: LoginInput, meta?: CommandMeta): Promise<ServiceResult<AuthSession>>;
+  changePassword(input: ChangePasswordInput, meta?: CommandMeta): Promise<ServiceResult<AuthSession>>;
   logout(meta?: CommandMeta): Promise<ServiceResult<void>>;
   getSettings(): Promise<ServiceResult<WorkspaceSettings>>;
   updateLanguageSettings(

@@ -6,6 +6,7 @@ import {
   UOM_GROUPS,
   allocatePaymentOldestFirst,
   calculateFifoConsumption,
+  changePasswordSchema,
   companyProfileSchema,
   composeLedgerNarration,
   computeBalanceSheet,
@@ -66,6 +67,7 @@ import {
   type BootstrapPayload,
   type BulkImportResult,
   type BulkImportRowInput,
+  type ChangePasswordInput,
   type ChartAccount,
   type CommandMeta,
   type CompanyProfileInput,
@@ -523,6 +525,24 @@ export class MockErpService implements IErpService {
   async logout(): Promise<ServiceResult<void>> {
     writeDemoSession(null);
     return { ok: true, data: undefined };
+  }
+
+  async changePassword(input: ChangePasswordInput): Promise<ServiceResult<AuthSession>> {
+    const parsed = changePasswordSchema.safeParse(input);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: parsed.error.issues[0]?.message ?? 'Invalid password input',
+        },
+      };
+    }
+    const session = readDemoSession();
+    if (!session) {
+      return { ok: false, error: { code: 'UNAUTHORIZED', message: 'auth.tokenRequired' } };
+    }
+    return { ok: true, data: session };
   }
 
   /** Test double only: its fixture owner always exists, so first-run setup is never open. */

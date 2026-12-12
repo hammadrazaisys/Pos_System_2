@@ -1080,6 +1080,13 @@
     "pageAccess": "صفحات تک رسائی",
     "allPages": "تمام صفحات",
     "protectedAdmin": "محفوظ منتظم",
+    "changeMyPassword": "اپنا پاس ورڈ تبدیل کریں",
+    "changeOwnPasswordBanner": "یہاں سے اپنا لاگ ان پاس ورڈ تبدیل کریں (بشمول محفوظ مالک اکاؤنٹ)۔ پرانے سیشن خودکار طور پر ختم ہو جائیں گے۔",
+    "currentPassword": "موجودہ پاس ورڈ",
+    "newPassword": "نیا پاس ورڈ",
+    "confirmNewPassword": "نئے پاس ورڈ کی تصدیق کریں",
+    "changePasswordBtn": "پاس ورڈ تبدیل کریں",
+    "passwordChangedSuccess": "پاس ورڈ کامیابی سے تبدیل ہو گیا۔",
     "editBtn": "ترمیم",
     "userNameRequired": "صارف کا نام درج کریں (کم از کم 2 حروف)۔",
     "invalidUsername": "یوزر نیم 2 تا 40 حروف، اعداد، نقطہ، انڈراسکور یا ڈیش پر مشتمل ہو۔",
@@ -1227,7 +1234,9 @@
     "tooManyAttempts": "لاگ ان کی بہت زیادہ کوششیں۔ چند منٹ انتظار کے بعد دوبارہ کوشش کریں۔",
     "ownerAlreadyInitialized": "مالک کا اکاؤنٹ پہلے سے موجود ہے۔ براہ کرم لاگ ان کریں۔",
     "ownerPasswordMinLength": "پاس ورڈ کم از کم 8 حروف کا ہونا چاہیے۔",
-    "passwordMaxLength": "پاس ورڈ بہت لمبا ہے۔"
+    "passwordMaxLength": "پاس ورڈ بہت لمبا ہے۔",
+    "currentPasswordInvalid": "موجودہ پاس ورڈ غلط ہے۔",
+    "newPasswordMustDiffer": "نیا پاس ورڈ موجودہ پاس ورڈ سے مختلف ہونا چاہیے۔"
   },
   "setup": {
     "title": "مالک کا اکاؤنٹ بنائیں",

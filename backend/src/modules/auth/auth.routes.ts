@@ -3,9 +3,10 @@ import rateLimit from 'express-rate-limit';
 import { rateLimitError } from '../../common/errors/AppError';
 import { validateZod } from '../../common/validation/zodValidate';
 import { extractRequestId, requireAuth } from '../../middleware/auth';
-import { loginSchema } from '../../shared';
+import { changePasswordSchema, loginSchema } from '../../shared';
 import { checkRouteSchema, setupOwnerSchema } from './auth.schemas';
 import {
+  changeOwnPassword,
   checkRoutePermissionForActor,
   getSetupStatus,
   loginWithPassword,
@@ -193,6 +194,25 @@ export function createAuthRouter(options: AuthRouterOptions): Router {
       const auth = req.auth!;
       const result = checkRoutePermissionForActor(auth, req.body.routeId);
       res.status(200).json(result);
+    },
+  );
+
+  router.post(
+    '/change-password',
+    requireAuth,
+    validateZod(changePasswordSchema),
+    async (req, res, next) => {
+      try {
+        const auth = req.auth!;
+        const result = await changeOwnPassword(req.body, {
+          userId: auth.userId,
+          ipAddress: req.ip ?? null,
+          requestId: extractRequestId(req),
+        });
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
     },
   );
 

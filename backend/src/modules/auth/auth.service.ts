@@ -4,6 +4,7 @@ import {
   conflictError,
   forbiddenError,
   unauthorizedError,
+  validationError,
 } from '../../common/errors/AppError';
 import { signAccessToken } from '../../common/security/jwt';
 import {
@@ -14,7 +15,15 @@ import {
 import { runInTransaction } from '../../common/transactions/transactionManager';
 import { env } from '../../config/env';
 import { ensureSystemInitialized, prisma } from '../../lib/prisma';
-import { filterAssignablePrivileges, isRouteAllowed, type AuthSession, type DemoUser, type LoginInput, type RouteId } from '../../shared';
+import {
+  filterAssignablePrivileges,
+  isRouteAllowed,
+  type AuthSession,
+  type ChangePasswordInput,
+  type DemoUser,
+  type LoginInput,
+  type RouteId,
+} from '../../shared';
 import { recordAudit } from '../audit/audit.service';
 import type { SetupOwnerInput } from './auth.schemas';
 
@@ -398,5 +407,128 @@ export function checkRoutePermissionForActor(
   return {
     allowed,
     reason: allowed ? undefined : 'FORBIDDEN',
+  };
+}
+
+export async function changeOwnPassword(
+  input: ChangePasswordInput,
+  ctx: {
+    userId: string;
+    ipAddress?: string | null;
+    requestId?: string | null;
+  },
+): Promise<LoginResult> {
+  const user = await prisma.user.findUnique({
+    where: { id: ctx.userId },
+    include: {
+      permissions: {
+        select: { routeId: true },
+      },
+    },
+  });
+
+  if (!user || !user.active) {
+    throw unauthorizedError('auth.invalidOrExpiredToken');
+  }
+
+  const currentValid = await verifyPassword(input.currentPassword, user.passwordHash);
+  if (!currentValid) {
+    await recordAudit(prisma, {
+      actorUserId: user.id,
+      actorUsername: user.username,
+      actorDisplayName: user.displayName,
+      action: 'AUTH_PASSWORD_CHANGE_FAILED',
+      entityType: 'User',
+      entityId: user.id,
+      outcome: 'FAILURE',
+      metadata: { reason: 'INVALID_CURRENT_PASSWORD' },
+      ipAddress: ctx.ipAddress ?? null,
+      requestId: ctx.requestId ?? null,
+    });
+    throw unauthorizedError('auth.currentPasswordInvalid');
+  }
+
+  if (input.currentPassword === input.newPassword) {
+    throw validationError('auth.newPasswordMustDiffer');
+  }
+
+  const nextHash = await hashPassword(input.newPassword);
+  const newSessionId = crypto.randomUUID();
+  const nowMs = Date.now();
+  const ttlMs = parseDurationToMs(env.JWT_EXPIRES_IN);
+  const maxAgeMs = parseDurationToMs(env.SESSION_MAX_AGE);
+  const effectiveTtlMs = Math.max(1000, Math.min(ttlMs, maxAgeMs));
+  const expiresAt = new Date(nowMs + effectiveTtlMs);
+
+  const updatedUser = await runInTransaction(async (tx) => {
+    const updated = await tx.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash: nextHash,
+        tokenVersion: { increment: 1 },
+      },
+      include: {
+        permissions: {
+          select: { routeId: true },
+        },
+      },
+    });
+
+    await tx.authSession.updateMany({
+      where: { userId: user.id, revokedAt: null },
+      data: {
+        revokedAt: new Date(nowMs),
+        revokeReason: 'PASSWORD_CHANGED',
+      },
+    });
+
+    await tx.authSession.create({
+      data: {
+        id: newSessionId,
+        userId: updated.id,
+        tokenVersion: updated.tokenVersion,
+        expiresAt,
+      },
+    });
+
+    await recordAudit(tx, {
+      actorUserId: updated.id,
+      actorUsername: updated.username,
+      actorDisplayName: updated.displayName,
+      action: 'AUTH_PASSWORD_CHANGED',
+      entityType: 'User',
+      entityId: updated.id,
+      outcome: 'SUCCESS',
+      metadata: { sessionId: newSessionId },
+      ipAddress: ctx.ipAddress ?? null,
+      requestId: ctx.requestId ?? null,
+    });
+
+    return updated;
+  });
+
+  const token = signAccessToken(
+    {
+      sub: updatedUser.id,
+      jti: newSessionId,
+      tv: updatedUser.tokenVersion,
+      username: updatedUser.username,
+    },
+    Math.max(1, Math.floor(effectiveTtlMs / 1000)),
+  );
+  const privileges = filterAssignablePrivileges(updatedUser.permissions.map((p) => p.routeId));
+
+  return {
+    token,
+    sessionId: newSessionId,
+    expiresAt: expiresAt.toISOString(),
+    user: {
+      userId: updatedUser.id,
+      username: updatedUser.username,
+      displayName: updatedUser.displayName,
+      isProtectedOwner: updatedUser.isProtectedOwner,
+      privileges,
+      loggedInAt: new Date(nowMs).toISOString(),
+    },
   };
 }

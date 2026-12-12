@@ -1080,6 +1080,13 @@
     "pageAccess": "Page Access",
     "allPages": "All pages",
     "protectedAdmin": "Protected administrator",
+    "changeMyPassword": "Change Own Password",
+    "changeOwnPasswordBanner": "Change your own login password here (including the Protected Owner account). Previous active sessions are signed out automatically.",
+    "currentPassword": "Current Password",
+    "newPassword": "New Password",
+    "confirmNewPassword": "Confirm New Password",
+    "changePasswordBtn": "Update Password",
+    "passwordChangedSuccess": "Password updated successfully.",
     "editBtn": "Edit",
     "userNameRequired": "Enter user display name (min 2 characters).",
     "invalidUsername": "Username must be 2–40 chars using letters, numbers, dot, underscore, or hyphen.",
@@ -1227,7 +1234,9 @@
     "tooManyAttempts": "Too many sign-in attempts. Please wait a few minutes and try again.",
     "ownerAlreadyInitialized": "The Owner account already exists. Please sign in.",
     "ownerPasswordMinLength": "Password must be at least 8 characters.",
-    "passwordMaxLength": "Password is too long."
+    "passwordMaxLength": "Password is too long.",
+    "currentPasswordInvalid": "Current password is incorrect.",
+    "newPasswordMustDiffer": "New password must be different from current password."
   },
   "setup": {
     "title": "Create the Owner account",
