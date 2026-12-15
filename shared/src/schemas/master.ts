@@ -31,6 +31,10 @@ export const contactUpsertSchema = z.object({
       message: 'validation.invalidEmail',
     })
     .default(''),
+  accountName: z.string().trim().max(120).optional().default(''),
+  accountTitle: z.string().trim().max(120).optional().default(''),
+  ibanNumber: z.string().trim().max(60).optional().default(''),
+  accountNo: z.string().trim().max(60).optional().default(''),
 });
 
 export type ContactUpsertInput = z.infer<typeof contactUpsertSchema>;

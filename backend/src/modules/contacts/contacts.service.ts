@@ -27,6 +27,10 @@ function toContactDto(row: {
   normalizedPhone: string;
   address: string;
   email: string;
+  accountName: string;
+  accountTitle: string;
+  ibanNumber: string;
+  accountNo: string;
   isCustomer: boolean;
   isSupplier: boolean;
   active: boolean;
@@ -43,6 +47,10 @@ function toContactDto(row: {
     normalizedPhone: row.normalizedPhone,
     address: row.address,
     email: row.email,
+    accountName: row.accountName,
+    accountTitle: row.accountTitle,
+    ibanNumber: row.ibanNumber,
+    accountNo: row.accountNo,
     isCustomer: row.isCustomer,
     isSupplier: row.isSupplier,
     active: row.active,
@@ -114,6 +122,10 @@ export async function upsertContact(
       phone: input.phone.trim(),
       address: input.address.trim(),
       email: input.email.trim(),
+      accountName: (input.accountName ?? '').trim(),
+      accountTitle: (input.accountTitle ?? '').trim(),
+      ibanNumber: (input.ibanNumber ?? '').trim(),
+      accountNo: (input.accountNo ?? '').trim(),
     },
     handler: async (tx: PrismaTx) => {
       const editing = editId ? await tx.contact.findUnique({ where: { id: editId } }) : null;
@@ -188,6 +200,10 @@ export async function upsertContact(
             normalizedPhone,
             address: input.address.trim(),
             email: input.email.trim(),
+      accountName: (input.accountName ?? '').trim(),
+      accountTitle: (input.accountTitle ?? '').trim(),
+      ibanNumber: (input.ibanNumber ?? '').trim(),
+      accountNo: (input.accountNo ?? '').trim(),
             isCustomer:
               editing.isCustomer ||
               input.roleView === 'customer' ||
@@ -227,6 +243,10 @@ export async function upsertContact(
           normalizedPhone,
           address: input.address.trim(),
           email: input.email.trim(),
+      accountName: (input.accountName ?? '').trim(),
+      accountTitle: (input.accountTitle ?? '').trim(),
+      ibanNumber: (input.ibanNumber ?? '').trim(),
+      accountNo: (input.accountNo ?? '').trim(),
           isCustomer: input.roleView === 'customer' || input.roleView === 'party',
           isSupplier: input.roleView === 'supplier' || input.roleView === 'party',
           active: true,

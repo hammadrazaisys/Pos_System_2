@@ -106,6 +106,10 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
       phone: '',
       address: '',
       email: '',
+      accountName: '',
+      accountTitle: '',
+      ibanNumber: '',
+      accountNo: '',
     },
   });
 
@@ -119,6 +123,10 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
         phone: editingContact.phone,
         address: editingContact.address,
         email: editingContact.email,
+        accountName: (editingContact as Contact & { accountName?: string }).accountName ?? '',
+        accountTitle: (editingContact as Contact & { accountTitle?: string }).accountTitle ?? '',
+        ibanNumber: (editingContact as Contact & { ibanNumber?: string }).ibanNumber ?? '',
+        accountNo: (editingContact as Contact & { accountNo?: string }).accountNo ?? '',
       });
     } else {
       reset({
@@ -129,6 +137,10 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
         phone: '',
         address: '',
         email: '',
+      accountName: '',
+      accountTitle: '',
+      ibanNumber: '',
+      accountNo: '',
       });
     }
   }, [editingContact, reset, roleView]);
@@ -167,6 +179,10 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
       phone: '',
       address: '',
       email: '',
+      accountName: '',
+      accountTitle: '',
+      ibanNumber: '',
+      accountNo: '',
     });
     await loadContacts();
     showToast(t('master.saved'), 'success');
@@ -403,16 +419,16 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
             {roleView === 'supplier' || roleView === 'party' ? (
               <>
                 <FormField label="Account Name" htmlFor="contact-account-name">
-                  <Input id="contact-account-name" placeholder="e.g. Meezan Bank" />
+                  <Input id="contact-account-name" placeholder="e.g. Meezan Bank" {...register('accountName')} />
                 </FormField>
                 <FormField label="Account Title" htmlFor="contact-account-title">
-                  <Input id="contact-account-title" placeholder="e.g. Ahmed Traders" />
+                  <Input id="contact-account-title" placeholder="e.g. Ahmed Traders" {...register('accountTitle')} />
                 </FormField>
                 <FormField label="IBAN Number" htmlFor="contact-iban-number">
-                  <Input id="contact-iban-number" placeholder="e.g. PK36MEZN0002..." />
+                  <Input id="contact-iban-number" placeholder="e.g. PK36MEZN0002..." {...register('ibanNumber')} />
                 </FormField>
                 <FormField label="Account No" htmlFor="contact-account-no">
-                  <Input id="contact-account-no" placeholder="e.g. 0201010456789" />
+                  <Input id="contact-account-no" placeholder="e.g. 0201010456789" {...register('accountNo')} />
                 </FormField>
               </>
             ) : null}

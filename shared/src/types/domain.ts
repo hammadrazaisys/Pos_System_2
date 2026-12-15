@@ -183,6 +183,10 @@ export interface Contact {
   normalizedPhone: string;
   address: string;
   email: string;
+  accountName?: string;
+  accountTitle?: string;
+  ibanNumber?: string;
+  accountNo?: string;
   isCustomer: boolean;
   isSupplier: boolean;
   active: boolean;
