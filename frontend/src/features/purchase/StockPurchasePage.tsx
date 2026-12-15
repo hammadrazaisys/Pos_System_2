@@ -1020,7 +1020,7 @@ export function StockPurchasePage() {
                 />
               </FormField>
 
-              <FormField label={t('purchase.charges')}>
+              <FormField label="Charges (Payable)">
                 <Input
                   type="number"
                   dir="ltr"
@@ -1184,7 +1184,7 @@ export function StockPurchasePage() {
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted">{t('purchase.charges')}</span>
+                <span className="text-muted">Charges (Payable)</span>
                 <span className="num">
                   <bdi dir="ltr">{formatPaisa(billTotals.chargesPaisa)}</bdi>
                 </span>

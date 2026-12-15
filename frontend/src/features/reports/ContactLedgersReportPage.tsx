@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import {
   formatPaisa,
   isRouteAllowed,
@@ -67,13 +68,15 @@ export function ContactLedgersReportPage({ role }: ContactLedgersReportPageProps
   const [to, setTo] = React.useState(businessDate);
   const [search, setSearch] = React.useState('');
   const [entityFilter, setEntityFilter] = React.useState('');
-  const [selectedEntityId, setSelectedEntityId] = React.useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const initialContactId = searchParams.get('contactId');
+  const [selectedEntityId, setSelectedEntityId] = React.useState<string | null>(initialContactId);
   const [paymentModalDir, setPaymentModalDir] = React.useState<'receive' | 'pay' | null>(null);
   const [refreshTick, setRefreshTick] = React.useState(0);
   const savedDirRef = React.useRef<{ from: string; to: string; search: string } | null>(null);
 
   React.useEffect(() => {
-    setSelectedEntityId(null);
+    setSelectedEntityId(searchParams.get('contactId'));
     setEntityFilter('');
     setSearch('');
     setFrom(businessDate);

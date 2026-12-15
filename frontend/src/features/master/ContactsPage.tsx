@@ -5,7 +5,9 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   contactUpsertSchema,
+  formatPaisa,
   type Contact,
+  type ContactBalanceRow,
   type ContactRoleView,
   type ContactUpsertInput,
 } from '@shared/index';
@@ -48,8 +50,10 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const showToast = useAppStore((s) => s.showToast);
+  const businessDate = useAppStore((s) => s.businessDate);
 
   const [contacts, setContacts] = React.useState<Contact[]>([]);
+  const [balancesById, setBalancesById] = React.useState<Record<string, ContactBalanceRow>>({});
   const [editingContact, setEditingContact] = React.useState<Contact | null>(null);
   const [search, setSearch] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState<'active' | 'all' | 'inactive'>('active');
@@ -63,13 +67,23 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
   const isUrdu = i18n.language === 'ur';
 
   const loadContacts = React.useCallback(async () => {
-    const res = await erpService.listContacts(roleView);
+    const [res, balRes] = await Promise.all([
+      erpService.listContacts(roleView),
+      erpService.getContactBalancesReport({ roleScope: roleView, asOfDate: businessDate }),
+    ]);
     if (res.ok) {
       setContacts(res.data);
     } else {
       showToast(t(res.error.message), 'error');
     }
-  }, [roleView, showToast, t]);
+    if (balRes.ok) {
+      const map: Record<string, ContactBalanceRow> = {};
+      for (const row of balRes.data.rows) {
+        map[row.contactId] = row;
+      }
+      setBalancesById(map);
+    }
+  }, [roleView, businessDate, showToast, t]);
 
   React.useEffect(() => {
     setEditingContact(null);
@@ -272,6 +286,37 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
       ),
     },
     {
+      key: 'receivable',
+      header: 'Receivable',
+      render: (r) => {
+        const bal = balancesById[r.id];
+        return <bdi dir="ltr" className="num">{formatPaisa(bal?.receivablePaisa ?? 0)}</bdi>;
+      },
+    },
+    {
+      key: 'payable',
+      header: 'Payable',
+      render: (r) => {
+        const bal = balancesById[r.id];
+        return <bdi dir="ltr" className="num">{formatPaisa(bal?.payablePaisa ?? 0)}</bdi>;
+      },
+    },
+    {
+      key: 'outstanding',
+      header: 'Outstanding',
+      render: (r) => {
+        const bal = balancesById[r.id];
+        const net = (bal?.receivablePaisa ?? 0) - (bal?.payablePaisa ?? 0);
+        const label = net > 0 ? 'Receivable' : net < 0 ? 'Payable' : 'Balanced';
+        return (
+          <span className={net > 0 ? 'font-semibold text-emerald-700' : net < 0 ? 'font-semibold text-danger' : 'text-muted'}>
+            <bdi dir="ltr" className="num">{formatPaisa(Math.abs(net))}</bdi>{' '}
+            <span className="text-[11px] font-normal">{label}</span>
+          </span>
+        );
+      },
+    },
+    {
       key: 'actions',
       header: t('common.actions'),
       render: (r) => (
@@ -281,7 +326,7 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
           </Button>
           <Button
             size="sm"
-            onClick={() => navigate(LEDGER_PATH_BY_VIEW[roleView])}
+            onClick={() => navigate(`${LEDGER_PATH_BY_VIEW[roleView]}?contactId=${encodeURIComponent(r.id)}`)}
           >
             {t('master.ledger')}
           </Button>
@@ -354,6 +399,23 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
             >
               <Input id="contact-email" type="email" {...register('email')} />
             </FormField>
+
+            {roleView === 'supplier' || roleView === 'party' ? (
+              <>
+                <FormField label="Account Name" htmlFor="contact-account-name">
+                  <Input id="contact-account-name" placeholder="e.g. Meezan Bank" />
+                </FormField>
+                <FormField label="Account Title" htmlFor="contact-account-title">
+                  <Input id="contact-account-title" placeholder="e.g. Ahmed Traders" />
+                </FormField>
+                <FormField label="IBAN Number" htmlFor="contact-iban-number">
+                  <Input id="contact-iban-number" placeholder="e.g. PK36MEZN0002..." />
+                </FormField>
+                <FormField label="Account No" htmlFor="contact-account-no">
+                  <Input id="contact-account-no" placeholder="e.g. 0201010456789" />
+                </FormField>
+              </>
+            ) : null}
           </div>
 
           {submitError ? (

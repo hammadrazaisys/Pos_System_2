@@ -16,7 +16,7 @@ export const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[min(700px,94vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[11px] border border-line bg-surface text-ink shadow-[0_20px_60px_rgba(38,38,38,0.2)] focus:outline-none',
+        'fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[min(700px,94vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[11px] border border-line bg-surface p-5 text-ink shadow-[0_20px_60px_rgba(38,38,38,0.2)] focus:outline-none',
         className,
       )}
       {...props}
@@ -35,7 +35,7 @@ export function DialogHeader({
   return (
     <div
       className={cn(
-        'flex items-center justify-between gap-3 border-b border-line px-5 py-4',
+        'flex items-center justify-between gap-3 border-b border-line px-5 py-4 mb-4',
         className,
       )}
       {...props}

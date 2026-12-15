@@ -1090,7 +1090,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                 />
               </FormField>
 
-              <FormField label={t('purchase.charges')}>
+              <FormField label="Charges (Receivable)">
                 <Input
                   type="number"
                   dir="ltr"
@@ -1234,7 +1234,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted">{t('purchase.charges')}</span>
+                <span className="text-muted">Charges (Receivable)</span>
                 <span className="num">
                   <bdi dir="ltr">{formatPaisa(billTotals.chargesPaisa)}</bdi>
                 </span>

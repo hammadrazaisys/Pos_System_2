@@ -920,6 +920,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                     <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('reports.sourceInvoiceRef')}</th>
                     <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('common.date')}</th>
                     <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('common.contact')}</th>
+                    <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('common.items', 'Items')}</th>
                     <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('accounts.entryType')}</th>
                     <th className="num whitespace-nowrap px-3 py-2.5 text-end font-semibold">{t('reports.invoiceTotal')}</th>
                     <th className="num whitespace-nowrap px-3 py-2.5 text-end font-semibold">{t('reports.paidThroughEnd')}</th>
@@ -929,7 +930,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                 <tbody>
                   {tradeDocs.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="px-3 py-6 text-center text-muted">{t('common.noRecords')}</td>
+                      <td colSpan={8} className="px-3 py-6 text-center text-muted">{t('common.noRecords')}</td>
                     </tr>
                   ) : (
                     tradeDocs.map(({ doc, paidThroughEndDate }) => {
@@ -940,6 +941,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                           <td className="whitespace-nowrap px-3 py-2.5 font-medium text-ink"><bdi className="num-ltr">{doc.ref}</bdi></td>
                           <td className="num whitespace-nowrap px-3 py-2.5"><bdi dir="ltr">{doc.date}</bdi></td>
                           <td className="px-3 py-2.5">{name}</td>
+                          <td className="px-3 py-2.5 text-muted">{doc.lines?.map((l) => l.productName).filter(Boolean).join(', ') || '—'}</td>
                           <td className="whitespace-nowrap px-3 py-2.5 text-muted">{doc.saleType ? t(`sale.${doc.saleType.toLowerCase()}`) : t('routes.purchase')}</td>
                           <td className="num whitespace-nowrap px-3 py-2.5 text-end"><bdi dir="ltr">{formatPaisa(doc.totalPaisa)}</bdi></td>
                           <td className="num whitespace-nowrap px-3 py-2.5 text-end"><bdi dir="ltr">{formatPaisa(paidThroughEndDate)}</bdi></td>
@@ -964,7 +966,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                 </tbody>
                 <tfoot>
                   <tr className="border-t border-line bg-row-total font-semibold text-ink">
-                    <td colSpan={4} className="px-3 py-2.5">{t('common.total')}</td>
+                    <td colSpan={5} className="px-3 py-2.5">{t('common.total')}</td>
                     <td className="num whitespace-nowrap px-3 py-2.5 text-end">
                       <bdi dir="ltr">
                         {formatPaisa(
