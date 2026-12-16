@@ -79,6 +79,9 @@ function timingSafeTokenEqual(provided: string, expected: string): boolean {
 
 export function createApp(options: CreateAppOptions = {}): Express {
   const application = express();
+  if (env.ERP_CLOUD_UAT_MODE) {
+    application.set('trust proxy', 1);
+  }
   const desktopToken = options.desktopToken ?? env.ERP_DESKTOP_TOKEN;
   const allowedOrigin = options.allowedOrigin ?? env.ERP_ALLOWED_ORIGIN;
 

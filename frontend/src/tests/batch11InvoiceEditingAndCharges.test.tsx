@@ -147,7 +147,7 @@ describe('Batch 11: Home Dashboard, Charges Reason, Purchase/Sale Edit & CashMem
     expect(await screen.findByText(/No changes detected/i)).toBeInTheDocument();
 
     // Update charges from 50.00 to 75.00 and save
-    const chargesLabel = screen.getAllByText(/^Freight \/ charges$/i)[0]!;
+    const chargesLabel = screen.getAllByText(/^Charges \((Payable|Receivable)\)$/i)[0]!;
     const chargesInput = chargesLabel.closest('div')!.querySelector('input[type="number"]')!;
     await user.clear(chargesInput);
     await user.type(chargesInput, '75.00');

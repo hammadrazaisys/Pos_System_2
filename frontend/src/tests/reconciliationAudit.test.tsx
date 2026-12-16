@@ -15,6 +15,7 @@ import {
 } from '@/mocks/demoDb';
 import { createSampleTestWorkspaceRecord, seedTestSampleWorkspace } from './testFixtures';
 import { createRequestId } from '@/lib/utils';
+import { MemoryRouter } from 'react-router-dom';
 import { ContactLedgersReportPage } from '@/features/reports/ContactLedgersReportPage';
 import { BalancesReportPage } from '@/features/reports/BalancesReportPage';
 
@@ -782,7 +783,11 @@ describe('Independent Accounting Reconciliation & Dual-Role Party Acceptance Aud
 
     // Render Customer Ledger (/reports/customer-ledger) and verify Ahmed Customer entry & PKR 3,000 Payable
     const user = userEvent.setup();
-    const { unmount } = render(<ContactLedgersReportPage role="client" />);
+    const { unmount } = render(
+      <MemoryRouter>
+        <ContactLedgersReportPage role="client" />
+      </MemoryRouter>,
+    );
     const ahmedCell = await screen.findByText('Ahmed Customer');
     const ahmedRowBtn = ahmedCell.closest('tr')!.querySelector('button')!;
     await user.click(ahmedRowBtn);

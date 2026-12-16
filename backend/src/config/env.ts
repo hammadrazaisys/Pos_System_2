@@ -39,6 +39,7 @@ export interface EnvConfig {
   NODE_ENV: 'development' | 'production' | 'test';
   ERP_DESKTOP_TOKEN?: string;
   ERP_ALLOWED_ORIGIN?: string;
+  ERP_CLOUD_UAT_MODE?: boolean;
 }
 
 const INSECURE_PLACEHOLDER_SECRETS = new Set([
@@ -80,9 +81,14 @@ export function extractSqliteFilePath(databaseUrl: string): string | null {
 
 const envSchema = Joi.object({
   PORT: Joi.number().integer().min(1).max(65535).default(4000),
+  ERP_CLOUD_UAT_MODE: Joi.boolean().default(false),
   HOST: Joi.string()
     .trim()
-    .valid('127.0.0.1', 'localhost', '::1')
+    .when('ERP_CLOUD_UAT_MODE', {
+      is: true,
+      then: Joi.valid('127.0.0.1', 'localhost', '::1', '0.0.0.0'),
+      otherwise: Joi.valid('127.0.0.1', 'localhost', '::1'),
+    })
     .default('127.0.0.1')
     .messages({
       'any.only': '"HOST" must be a local loopback address (127.0.0.1, localhost, or ::1)',

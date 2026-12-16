@@ -941,7 +941,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                           <td className="whitespace-nowrap px-3 py-2.5 font-medium text-ink"><bdi className="num-ltr">{doc.ref}</bdi></td>
                           <td className="num whitespace-nowrap px-3 py-2.5"><bdi dir="ltr">{doc.date}</bdi></td>
                           <td className="px-3 py-2.5">{name}</td>
-                          <td className="px-3 py-2.5 text-muted">{doc.lines?.map((l) => l.productName).filter(Boolean).join(', ') || '—'}</td>
+                          <td className="px-3 py-2.5 text-muted">{('lines' in doc ? (doc as { lines?: Array<{ productName?: string }> }).lines?.map((l) => l.productName).filter(Boolean).join(', ') : '') || '—'}</td>
                           <td className="whitespace-nowrap px-3 py-2.5 text-muted">{doc.saleType ? t(`sale.${doc.saleType.toLowerCase()}`) : t('routes.purchase')}</td>
                           <td className="num whitespace-nowrap px-3 py-2.5 text-end"><bdi dir="ltr">{formatPaisa(doc.totalPaisa)}</bdi></td>
                           <td className="num whitespace-nowrap px-3 py-2.5 text-end"><bdi dir="ltr">{formatPaisa(paidThroughEndDate)}</bdi></td>

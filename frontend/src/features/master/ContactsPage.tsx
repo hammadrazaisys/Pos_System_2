@@ -7,7 +7,7 @@ import {
   contactUpsertSchema,
   formatPaisa,
   type Contact,
-  type ContactBalanceRow,
+  type ContactBalancesReport,
   type ContactRoleView,
   type ContactUpsertInput,
 } from '@shared/index';
@@ -50,10 +50,8 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const showToast = useAppStore((s) => s.showToast);
-  const businessDate = useAppStore((s) => s.businessDate);
-
   const [contacts, setContacts] = React.useState<Contact[]>([]);
-  const [balancesById, setBalancesById] = React.useState<Record<string, ContactBalanceRow>>({});
+  const [balancesById, setBalancesById] = React.useState<Record<string, ContactBalancesReport['rows'][number]>>({});
   const [editingContact, setEditingContact] = React.useState<Contact | null>(null);
   const [search, setSearch] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState<'active' | 'all' | 'inactive'>('active');
@@ -69,7 +67,9 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
   const loadContacts = React.useCallback(async () => {
     const [res, balRes] = await Promise.all([
       erpService.listContacts(roleView),
-      erpService.getContactBalancesReport({ roleScope: roleView, asOfDate: businessDate }),
+      erpService.getContactBalancesReport({
+        roleScope: roleView === 'customer' ? 'client' : roleView,
+      }),
     ]);
     if (res.ok) {
       setContacts(res.data);
@@ -77,13 +77,13 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
       showToast(t(res.error.message), 'error');
     }
     if (balRes.ok) {
-      const map: Record<string, ContactBalanceRow> = {};
+      const map: Record<string, ContactBalancesReport['rows'][number]> = {};
       for (const row of balRes.data.rows) {
         map[row.contactId] = row;
       }
       setBalancesById(map);
     }
-  }, [roleView, businessDate, showToast, t]);
+  }, [roleView, showToast, t]);
 
   React.useEffect(() => {
     setEditingContact(null);
