@@ -24,6 +24,7 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 const SAFE_READ_RETRIES = 2;
 
 const LOOPBACK_URL_PATTERN = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?$/;
+const HTTPS_ORIGIN_PATTERN = /^https:\/\/[a-zA-Z0-9.-]+(:\d{1,5})?$/;
 
 export function resolveApiBaseUrl(): string {
   const desktop = getElectronDesktop();
@@ -31,8 +32,13 @@ export function resolveApiBaseUrl(): string {
   const fromWindow = typeof window !== 'undefined' ? window.__ERP_API_BASE_URL__ : undefined;
   const fromEnv = (import.meta as { env?: { VITE_API_BASE_URL?: string } }).env?.VITE_API_BASE_URL;
   const candidate = (fromDesktop || fromWindow || fromEnv || DEFAULT_API_BASE_URL).trim().replace(/\/+$/, '');
-  // The ERP is a single-PC offline product: refuse anything that is not a loopback address.
-  return LOOPBACK_URL_PATTERN.test(candidate) ? candidate : DEFAULT_API_BASE_URL;
+  // Electron desktop stays strictly loopback-only; browser/cloud UAT builds also allow explicit HTTPS origins.
+  if (desktop) {
+    return LOOPBACK_URL_PATTERN.test(candidate) ? candidate : DEFAULT_API_BASE_URL;
+  }
+  return LOOPBACK_URL_PATTERN.test(candidate) || HTTPS_ORIGIN_PATTERN.test(candidate)
+    ? candidate
+    : DEFAULT_API_BASE_URL;
 }
 
 let memoryToken: string | null = null;
