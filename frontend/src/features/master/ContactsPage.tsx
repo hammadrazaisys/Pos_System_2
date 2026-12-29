@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Landmark } from 'lucide-react';
 import {
   contactUpsertSchema,
   formatPaisa,
@@ -14,11 +15,16 @@ import {
 import { erpService } from '@/services/erpService';
 import { createRequestId } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
+import {
+  COMPACT_INPUT_CLASS,
+  useKeyboardFormNav,
+} from '@/hooks/useKeyboardFormNav';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Panel } from '@/components/common/Panel';
 import { FormField } from '@/components/common/FormField';
 import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { BankDetailsModal } from '@/features/master/BankDetailsModal';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -61,6 +67,14 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
     existing: Contact;
   } | null>(null);
   const [deleteTarget, setDeleteTarget] = React.useState<Contact | null>(null);
+  const [bankTarget, setBankTarget] = React.useState<Contact | null>(null);
+  const formRef = React.useRef<HTMLFormElement>(null);
+  const saveButtonRef = React.useRef<HTMLButtonElement>(null);
+  const { focusFirstField, handleFocusCapture, handleKeyDown } = useKeyboardFormNav({
+    formRef,
+    saveButtonRef,
+    firstFieldSelector: '#contact-name',
+  });
 
   const isUrdu = i18n.language === 'ur';
 
@@ -137,13 +151,14 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
         phone: '',
         address: '',
         email: '',
-      accountName: '',
-      accountTitle: '',
-      ibanNumber: '',
-      accountNo: '',
+        accountName: '',
+        accountTitle: '',
+        ibanNumber: '',
+        accountNo: '',
       });
     }
-  }, [editingContact, reset, roleView]);
+    focusFirstField();
+  }, [editingContact, focusFirstField, reset, roleView]);
 
   const previewCode = React.useMemo(() => {
     if (editingContact) return editingContact.code;
@@ -186,6 +201,7 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
     });
     await loadContacts();
     showToast(t('master.saved'), 'success');
+    focusFirstField();
   };
 
   const confirmDualRoleUpgrade = async () => {
@@ -336,7 +352,7 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
       key: 'actions',
       header: t('common.actions'),
       render: (r) => (
-        <div className="flex flex-nowrap items-center gap-1.5">
+        <div className="flex flex-nowrap items-center gap-1">
           <Button size="sm" onClick={() => setEditingContact(r)}>
             {t('master.edit')}
           </Button>
@@ -346,6 +362,17 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
           >
             {t('master.ledger')}
           </Button>
+          {roleView === 'supplier' || roleView === 'party' ? (
+            <Button
+              size="sm"
+              aria-label={`${t('contacts.bankDetailsTitle')} ${r.code}`}
+              title={t('contacts.bankDetailsTitle')}
+              onClick={() => setBankTarget(r)}
+              className="px-1.5"
+            >
+              <Landmark className="h-3.5 w-3.5" />
+            </Button>
+          ) : null}
           <Button size="sm" onClick={() => void handleToggleActive(r)}>
             {r.active ? t('master.deactivate') : t('master.activate')}
           </Button>
@@ -359,35 +386,55 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
     },
   ];
 
-  return (
-    <div>
-      <PageHeader title={t(TITLE_KEY_BY_VIEW[roleView])} subtitle={t('navGroups.master')} />
+  const isExtendedContact = roleView === 'supplier' || roleView === 'party';
 
-      <Panel title={t(PROFILE_KEY_BY_VIEW[roleView])} padded>
-        <form onSubmit={handleSubmit(submitSave)} className="mx-auto max-w-[1060px]" noValidate>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <FormField label={t('contacts.code')} htmlFor="contact-code">
-              <Input id="contact-code" value={previewCode} readOnly forceLtr />
+  return (
+    <div className="flex flex-col lg:h-full lg:min-h-0">
+      <PageHeader compact title={t(TITLE_KEY_BY_VIEW[roleView])} subtitle={t('navGroups.master')} />
+
+      <Panel
+        compact
+        title={t(PROFILE_KEY_BY_VIEW[roleView])}
+        className="mb-2 shrink-0 lg:max-h-[45%] lg:overflow-y-auto"
+        bodyClassName="p-2.5"
+      >
+        <form
+          ref={formRef}
+          onSubmit={handleSubmit(submitSave)}
+          onFocusCapture={handleFocusCapture}
+          onKeyDown={handleKeyDown}
+          className="w-full"
+          noValidate
+        >
+          <div className="grid grid-cols-1 gap-x-2.5 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-12">
+            <FormField compact className="lg:col-span-2" label={t('contacts.code')} htmlFor="contact-code">
+              <Input id="contact-code" className={COMPACT_INPUT_CLASS} value={previewCode} readOnly forceLtr />
             </FormField>
 
             <FormField
+              compact
+              className="lg:col-span-3"
               label={t('contacts.name')}
               htmlFor="contact-name"
               required
               error={errors.name?.message ? t(errors.name.message) : undefined}
             >
-              <Input id="contact-name" {...register('name')} />
+              <Input id="contact-name" className={COMPACT_INPUT_CLASS} {...register('name')} />
             </FormField>
 
             <FormField
+              compact
+              className="lg:col-span-2"
               label={t('contacts.nameUr')}
               htmlFor="contact-name-ur"
               error={errors.nameUr?.message ? t(errors.nameUr.message) : undefined}
             >
-              <Input id="contact-name-ur" dir="rtl" {...register('nameUr')} />
+              <Input id="contact-name-ur" className={COMPACT_INPUT_CLASS} dir="rtl" {...register('nameUr')} />
             </FormField>
 
             <FormField
+              compact
+              className="lg:col-span-2"
               label={t('contacts.phone')}
               htmlFor="contact-phone"
               error={errors.phone?.message ? t(errors.phone.message) : undefined}
@@ -395,94 +442,175 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
               <Input
                 id="contact-phone"
                 type="tel"
+                className={COMPACT_INPUT_CLASS}
                 placeholder="0300 0000000"
                 {...register('phone')}
               />
             </FormField>
 
             <FormField
+              compact
+              className="sm:col-span-2 lg:col-span-3"
               label={t('contacts.address')}
               htmlFor="contact-address"
               error={errors.address?.message ? t(errors.address.message) : undefined}
             >
-              <Input id="contact-address" {...register('address')} />
+              <Input id="contact-address" className={COMPACT_INPUT_CLASS} {...register('address')} />
             </FormField>
 
             <FormField
+              compact
+              className={isExtendedContact ? 'lg:col-span-2' : 'sm:col-span-2 lg:col-span-4'}
               label={t('contacts.email')}
               htmlFor="contact-email"
               error={errors.email?.message ? t(errors.email.message) : undefined}
             >
-              <Input id="contact-email" type="email" {...register('email')} />
+              <Input id="contact-email" type="email" className={COMPACT_INPUT_CLASS} {...register('email')} />
             </FormField>
 
-            {roleView === 'supplier' || roleView === 'party' ? (
+            {isExtendedContact ? (
               <>
-                <FormField label="Account Name" htmlFor="contact-account-name">
-                  <Input id="contact-account-name" placeholder="e.g. Meezan Bank" {...register('accountName')} />
+                <FormField compact className="lg:col-span-2" label="Account Name" htmlFor="contact-account-name">
+                  <Input id="contact-account-name" className={COMPACT_INPUT_CLASS} placeholder="e.g. Meezan Bank" {...register('accountName')} />
                 </FormField>
-                <FormField label="Account Title" htmlFor="contact-account-title">
-                  <Input id="contact-account-title" placeholder="e.g. Ahmed Traders" {...register('accountTitle')} />
+                <FormField compact className="lg:col-span-2" label="Account Title" htmlFor="contact-account-title">
+                  <Input id="contact-account-title" className={COMPACT_INPUT_CLASS} placeholder="e.g. Ahmed Traders" {...register('accountTitle')} />
                 </FormField>
-                <FormField label="IBAN Number" htmlFor="contact-iban-number">
-                  <Input id="contact-iban-number" placeholder="e.g. PK36MEZN0002..." {...register('ibanNumber')} />
+                <FormField compact className="lg:col-span-3" label="IBAN Number" htmlFor="contact-iban-number">
+                  <Input id="contact-iban-number" className={COMPACT_INPUT_CLASS} forceLtr placeholder="e.g. PK36MEZN0002..." {...register('ibanNumber')} />
                 </FormField>
-                <FormField label="Account No" htmlFor="contact-account-no">
-                  <Input id="contact-account-no" placeholder="e.g. 0201010456789" {...register('accountNo')} />
+                <FormField compact className="lg:col-span-3" label="Account No" htmlFor="contact-account-no">
+                  <Input id="contact-account-no" className={COMPACT_INPUT_CLASS} forceLtr placeholder="e.g. 0201010456789" {...register('accountNo')} />
                 </FormField>
               </>
-            ) : null}
+            ) : (
+              <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-8">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setEditingContact(null);
+                    setSubmitError('');
+                    reset({
+                      id: undefined,
+                      roleView,
+                      name: '',
+                      nameUr: '',
+                      phone: '',
+                      address: '',
+                      email: '',
+                      accountName: '',
+                      accountTitle: '',
+                      ibanNumber: '',
+                      accountNo: '',
+                    });
+                    focusFirstField();
+                  }}
+                >
+                  {t('master.addNew')}
+                </Button>
+                <Button ref={saveButtonRef} type="submit" size="sm" variant="primary" disabled={isSubmitting}>
+                  {t('common.save')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setEditingContact(null);
+                    setSubmitError('');
+                    focusFirstField();
+                  }}
+                >
+                  {t('common.cancel')}
+                </Button>
+              </div>
+            )}
           </div>
 
           {submitError ? (
-            <div role="alert" className="mt-3 text-[12px] font-medium text-danger">
+            <div role="alert" className="mt-1.5 text-[12px] font-medium text-danger">
               {submitError}
             </div>
           ) : null}
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              onClick={() => {
-                setEditingContact(null);
-                setSubmitError('');
-              }}
-            >
-              {t('master.addNew')}
-            </Button>
-            <Button type="submit" variant="primary" disabled={isSubmitting}>
-              {t('common.save')}
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                setEditingContact(null);
-                setSubmitError('');
-              }}
-            >
-              {t('common.cancel')}
-            </Button>
-          </div>
+          {isExtendedContact ? (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setEditingContact(null);
+                  setSubmitError('');
+                  reset({
+                    id: undefined,
+                    roleView,
+                    name: '',
+                    nameUr: '',
+                    phone: '',
+                    address: '',
+                    email: '',
+                    accountName: '',
+                    accountTitle: '',
+                    ibanNumber: '',
+                    accountNo: '',
+                  });
+                  focusFirstField();
+                }}
+              >
+                {t('master.addNew')}
+              </Button>
+              <Button ref={saveButtonRef} type="submit" size="sm" variant="primary" disabled={isSubmitting}>
+                {t('common.save')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setEditingContact(null);
+                  setSubmitError('');
+                  focusFirstField();
+                }}
+              >
+                {t('common.cancel')}
+              </Button>
+            </div>
+          ) : null}
         </form>
       </Panel>
 
-      <Panel title={t(TITLE_KEY_BY_VIEW[roleView])}>
+      <Panel
+        compact
+        title={t(TITLE_KEY_BY_VIEW[roleView])}
+        className="mb-0 flex min-h-0 flex-1 flex-col"
+        bodyClassName="flex min-h-0 flex-1 flex-col p-2.5"
+      >
         <DataTable
+          compact
+          stickyHeader
+          fillHeight
           columns={columns}
           rows={filteredContacts}
           getRowKey={(r) => r.id}
           emptyText={t('common.noRecords')}
           toolbar={
-            <div className="flex w-full flex-wrap items-end gap-3">
-              <FormField label={t('common.search')} className="w-full min-w-[200px] sm:w-[280px]">
+            <div className="flex w-full flex-wrap items-center gap-2">
+              <div className="flex w-full min-w-[200px] items-center gap-1.5 sm:w-[270px]">
+                <label className="shrink-0 text-[11.5px] font-medium text-muted">
+                  {t('common.search')}
+                </label>
                 <Input
+                  className={COMPACT_INPUT_CLASS}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={t('common.searchPlaceholder')}
                 />
-              </FormField>
-              <FormField label={t('master.status')} className="min-w-[150px]">
+              </div>
+              <div className="flex items-center gap-1.5">
+                <label className="shrink-0 text-[11.5px] font-medium text-muted">
+                  {t('master.status')}
+                </label>
                 <Select
+                  className={`${COMPACT_INPUT_CLASS} min-w-[130px]`}
                   value={statusFilter}
                   onChange={(e) =>
                     setStatusFilter(e.target.value as 'active' | 'all' | 'inactive')
@@ -492,7 +620,10 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
                   <option value="all">{t('master.allStatuses')}</option>
                   <option value="inactive">{t('master.inactive')}</option>
                 </Select>
-              </FormField>
+              </div>
+              <span className="ms-auto text-[11.5px] text-muted">
+                <bdi className="num-ltr font-medium text-ink">{filteredContacts.length}</bdi>
+              </span>
             </div>
           }
         />
@@ -525,6 +656,16 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
         cancelLabel={t('common.cancel')}
         variant="danger"
         onConfirm={handleDeleteConfirm}
+      />
+
+      <BankDetailsModal
+        open={Boolean(bankTarget)}
+        onOpenChange={(open) => {
+          if (!open) setBankTarget(null);
+        }}
+        contactId={bankTarget?.id ?? null}
+        fallbackContact={bankTarget}
+        onEditContact={(freshContact) => setEditingContact(freshContact)}
       />
     </div>
   );

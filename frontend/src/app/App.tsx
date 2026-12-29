@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { useGlobalKeyboardFormNav } from '@/hooks/useKeyboardFormNav';
 import { useTranslation } from 'react-i18next';
 import { REMOVED_TECHNICAL_ROUTES, ROUTE_DEFINITIONS, type RouteDefinition } from '@shared/index';
 import { useAppStore } from '@/store/useAppStore';
@@ -241,6 +242,8 @@ function renderRouteElement(def: RouteDefinition): React.ReactNode {
 }
 
 export function AppRoutes() {
+  const location = useLocation();
+  useGlobalKeyboardFormNav(location.pathname);
   const allRoutes = Object.values(ROUTE_DEFINITIONS).filter(
     (r) =>
       r.id !== 'home' &&

@@ -18,6 +18,11 @@ import {
 import { erpService } from '@/services/erpService';
 import { createRequestId } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
+import {
+  COMPACT_INPUT_CLASS,
+  COMPACT_SELECT_CLASS,
+  useKeyboardFormNav,
+} from '@/hooks/useKeyboardFormNav';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Panel } from '@/components/common/Panel';
 import { FormField } from '@/components/common/FormField';
@@ -59,6 +64,13 @@ export function ProductsPage() {
   const [packDraft, setPackDraft] = React.useState<Record<string, string>>({});
   const [packError, setPackError] = React.useState('');
   const [deleteTarget, setDeleteTarget] = React.useState<Product | null>(null);
+  const formRef = React.useRef<HTMLFormElement>(null);
+  const saveButtonRef = React.useRef<HTMLButtonElement>(null);
+  const { focusFirstField, handleFocusCapture, handleKeyDown } = useKeyboardFormNav({
+    formRef,
+    saveButtonRef,
+    firstFieldSelector: '#prod-name',
+  });
 
   const isUrdu = i18n.language === 'ur';
 
@@ -156,7 +168,8 @@ export function ProductsPage() {
         packRatios: {},
       });
     }
-  }, [defaultCategory, defaultUnit, editing, nextPreviewSku, reset]);
+    focusFirstField();
+  }, [defaultCategory, defaultUnit, editing, focusFirstField, nextPreviewSku, reset]);
 
   const watchedMeasureCategory = watch('measureCategory');
   const watchedUnit = watch('unit');
@@ -191,8 +204,25 @@ export function ProductsPage() {
       return;
     }
     setEditing(null);
+    reset({
+      id: undefined,
+      name: '',
+      nameUr: '',
+      category: 'Metal utensils',
+      measureCategory: defaultCategory,
+      unit: defaultUnit,
+      packing: '',
+      barcode: nextPreviewSku,
+      pictureDataUrl: '',
+      minStock: '0',
+      cost: '0',
+      wholesale: '0',
+      retail: '0',
+      packRatios: {},
+    });
     await loadProducts();
     showToast(t('master.saved'), 'success');
+    focusFirstField();
   };
 
   const openPackageSizesModal = (product: Product) => {
@@ -423,54 +453,72 @@ export function ProductsPage() {
   ];
 
   return (
-    <div>
+    <div className="flex flex-col lg:h-full lg:min-h-0">
       <PageHeader
+        compact
         title={t('products.title')}
         subtitle={t('products.subtitle')}
         actions={
           <>
-            <Button onClick={() => setBulkImportOpen(true)}>{t('products.bulkImport')}</Button>
-            <Button onClick={() => navigate('/reports/stock-report')}>
+            <Button size="sm" onClick={() => setBulkImportOpen(true)}>{t('products.bulkImport')}</Button>
+            <Button size="sm" onClick={() => navigate('/reports/stock-report')}>
               {t('products.stockReport')}
             </Button>
           </>
         }
       />
 
-      <Panel title={t('products.title')} padded>
-        <form onSubmit={handleSubmit(onSubmit)} className="mx-auto max-w-[1140px]" noValidate>
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_190px]">
-            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-              <FormField label={t('products.sku')} htmlFor="prod-sku">
-                <Input id="prod-sku" value={nextPreviewSku} readOnly forceLtr />
+      <Panel
+        compact
+        title={t('products.title')}
+        className="mb-2 shrink-0 lg:max-h-[50%] lg:overflow-y-auto"
+        bodyClassName="p-2.5"
+      >
+        <form
+          ref={formRef}
+          onSubmit={handleSubmit(onSubmit)}
+          onFocusCapture={handleFocusCapture}
+          onKeyDown={handleKeyDown}
+          className="w-full"
+          noValidate
+        >
+          <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_152px]">
+            <div className="grid grid-cols-1 items-start gap-x-2.5 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-12">
+              <FormField compact className="lg:col-span-2" label={t('products.sku')} htmlFor="prod-sku">
+                <Input id="prod-sku" className={COMPACT_INPUT_CLASS} value={nextPreviewSku} readOnly forceLtr />
               </FormField>
 
               <FormField
+                compact
+                className="lg:col-span-4"
                 label={t('products.name')}
                 htmlFor="prod-name"
                 required
                 error={errors.name?.message ? t(errors.name.message) : undefined}
               >
-                <Input id="prod-name" {...register('name')} />
+                <Input id="prod-name" className={COMPACT_INPUT_CLASS} {...register('name')} />
               </FormField>
 
-              <FormField label={t('products.nameUr')} htmlFor="prod-name-ur">
-                <Input id="prod-name-ur" dir="rtl" {...register('nameUr')} />
+              <FormField compact className="lg:col-span-3" label={t('products.nameUr')} htmlFor="prod-name-ur">
+                <Input id="prod-name-ur" className={COMPACT_INPUT_CLASS} dir="rtl" {...register('nameUr')} />
               </FormField>
 
               <FormField
+                compact
+                className="lg:col-span-3"
                 label={t('products.category')}
                 htmlFor="prod-category"
                 required
                 error={errors.category?.message ? t(errors.category.message) : undefined}
               >
-                <Input id="prod-category" {...register('category')} />
+                <Input id="prod-category" className={COMPACT_INPUT_CLASS} {...register('category')} />
               </FormField>
 
-              <FormField label={t('products.measureCategory')} htmlFor="prod-measure-cat">
+              <FormField compact className="lg:col-span-2" label={t('products.measureCategory')} htmlFor="prod-measure-cat">
                 {editing ? (
                   <Input
                     id="prod-measure-cat"
+                    className={COMPACT_INPUT_CLASS}
                     value={t(`units.categories.${editing.measureCategory}`, {
                       defaultValue: editing.measureCategory,
                     })}
@@ -479,6 +527,7 @@ export function ProductsPage() {
                 ) : (
                   <Select
                     id="prod-measure-cat"
+                    className={COMPACT_SELECT_CLASS}
                     value={watchedMeasureCategory}
                     onChange={(e) =>
                       handleCategorySelectChange(e.target.value as MeasurementCategory)
@@ -494,6 +543,8 @@ export function ProductsPage() {
               </FormField>
 
               <FormField
+                compact
+                className="lg:col-span-2"
                 label={t('products.stockUnit')}
                 htmlFor="prod-unit"
                 error={errors.unit?.message ? t(errors.unit.message) : undefined}
@@ -501,12 +552,14 @@ export function ProductsPage() {
                 {editing ? (
                   <Input
                     id="prod-unit"
+                    className={COMPACT_INPUT_CLASS}
                     value={t(`units.names.${editing.unit}`, { defaultValue: editing.unit })}
                     readOnly
                   />
                 ) : (
                   <Select
                     id="prod-unit"
+                    className={COMPACT_SELECT_CLASS}
                     value={watchedUnit}
                     onChange={(e) => handleUnitSelectChange(e.target.value)}
                   >
@@ -519,11 +572,13 @@ export function ProductsPage() {
                 )}
               </FormField>
 
-              <FormField label={t('products.packing')} htmlFor="prod-packing">
-                <Input id="prod-packing" {...register('packing')} />
+              <FormField compact className="lg:col-span-2" label={t('products.packing')} htmlFor="prod-packing">
+                <Input id="prod-packing" className={COMPACT_INPUT_CLASS} {...register('packing')} />
               </FormField>
 
               <FormField
+                compact
+                className="lg:col-span-2"
                 label={t('products.minStock')}
                 htmlFor="prod-min"
                 error={errors.minStock?.message ? t(errors.minStock.message) : undefined}
@@ -533,20 +588,25 @@ export function ProductsPage() {
                   type="number"
                   min="0"
                   step={getUnitStep(watchedUnit)}
+                  className={COMPACT_INPUT_CLASS}
                   {...register('minStock')}
                 />
               </FormField>
 
               <FormField
+                compact
+                className="lg:col-span-2"
                 label={t('products.cost')}
                 htmlFor="prod-cost"
                 required
                 error={errors.cost?.message ? t(errors.cost.message) : undefined}
               >
-                <Input id="prod-cost" type="number" min="0" step="0.01" {...register('cost')} />
+                <Input id="prod-cost" type="number" min="0" step="0.01" className={COMPACT_INPUT_CLASS} {...register('cost')} />
               </FormField>
 
               <FormField
+                compact
+                className="lg:col-span-2"
                 label={t('products.wholesale')}
                 htmlFor="prod-wholesale"
                 required
@@ -557,11 +617,14 @@ export function ProductsPage() {
                   type="number"
                   min="0"
                   step="0.01"
+                  className={COMPACT_INPUT_CLASS}
                   {...register('wholesale')}
                 />
               </FormField>
 
               <FormField
+                compact
+                className="lg:col-span-2"
                 label={t('products.retail')}
                 htmlFor="prod-retail"
                 required
@@ -572,13 +635,14 @@ export function ProductsPage() {
                   type="number"
                   min="0"
                   step="0.01"
+                  className={COMPACT_INPUT_CLASS}
                   {...register('retail')}
                 />
               </FormField>
 
-              <FormField label={t('products.barcode')} htmlFor="prod-barcode">
-                <div className="flex gap-1.5">
-                  <Input id="prod-barcode" forceLtr {...register('barcode')} />
+              <FormField compact className="lg:col-span-4" label={t('products.barcode')} htmlFor="prod-barcode">
+                <div className="flex gap-1">
+                  <Input id="prod-barcode" className={COMPACT_INPUT_CLASS} forceLtr {...register('barcode')} />
                   <Button
                     type="button"
                     size="sm"
@@ -587,110 +651,154 @@ export function ProductsPage() {
                     {t('products.generateBarcode')}
                   </Button>
                 </div>
-                <div className="mt-1.5 rounded-[5px] border border-line bg-white p-1.5">
-                  <BarcodePreview value={watchedBarcode || nextPreviewSku} />
-                </div>
               </FormField>
 
-              {isSingleCountUnit(watchedUnit) ? (
-                <details className="rounded-[7px] border border-line bg-canvas p-3 md:col-span-2">
-                  <summary className="cursor-pointer text-[12.5px] font-medium text-navy">
-                    {t('products.packageConversions')}
-                  </summary>
-                  <p className="mt-1.5 text-[11.5px] text-muted">{t('products.packageHint')}</p>
-                  <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    {PACKAGING_UNITS.filter((u) => enabledUnits.includes(u)).map((pkgUnit) => (
-                      <label key={pkgUnit} className="grid gap-1 text-[11.5px] text-ink">
-                        <span>
-                          {t(`units.names.${pkgUnit}`, { defaultValue: pkgUnit })} ·{' '}
-                          {t('products.piecesPerPackage')}
-                        </span>
-                        <Input
-                          type="number"
-                          min="1"
-                          step="1"
-                          placeholder="—"
-                          value={watchedPackRatios[pkgUnit] ?? ''}
-                          onChange={(e) => {
-                            const raw = e.target.value.trim();
-                            const next = { ...watchedPackRatios };
-                            if (!raw) {
-                              delete next[pkgUnit];
-                            } else {
-                              const num = Number(raw);
-                              if (Number.isInteger(num) && num > 0) {
-                                next[pkgUnit] = num;
+              <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-6">
+                <div className="rounded-[5px] border border-line bg-white px-2 py-0.5">
+                  <BarcodePreview
+                    value={watchedBarcode || nextPreviewSku}
+                    className="[&_svg]:max-h-[34px] [&_svg]:max-w-[160px]"
+                  />
+                </div>
+                {isSingleCountUnit(watchedUnit) ? (
+                  <details className="min-w-[200px] flex-1 rounded-[6px] border border-line bg-canvas px-2.5 py-1">
+                    <summary className="cursor-pointer text-[11.5px] font-medium text-navy">
+                      {t('products.packageConversions')}
+                    </summary>
+                    <p className="mt-1 text-[10.5px] text-muted">{t('products.packageHint')}</p>
+                    <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                      {PACKAGING_UNITS.filter((u) => enabledUnits.includes(u)).map((pkgUnit) => (
+                        <label key={pkgUnit} className="grid gap-0.5 text-[10.5px] text-ink">
+                          <span>
+                            {t(`units.names.${pkgUnit}`, { defaultValue: pkgUnit })} ·{' '}
+                            {t('products.piecesPerPackage')}
+                          </span>
+                          <Input
+                            type="number"
+                            min="1"
+                            step="1"
+                            className={COMPACT_INPUT_CLASS}
+                            placeholder="—"
+                            value={watchedPackRatios[pkgUnit] ?? ''}
+                            onChange={(e) => {
+                              const raw = e.target.value.trim();
+                              const next = { ...watchedPackRatios };
+                              if (!raw) {
+                                delete next[pkgUnit];
+                              } else {
+                                const num = Number(raw);
+                                if (Number.isInteger(num) && num > 0) {
+                                  next[pkgUnit] = num;
+                                }
                               }
-                            }
-                            setValue('packRatios', next, { shouldDirty: true });
-                          }}
-                        />
-                      </label>
-                    ))}
-                  </div>
-                </details>
-              ) : null}
+                              setValue('packRatios', next, { shouldDirty: true });
+                            }}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </details>
+                ) : null}
+              </div>
             </div>
 
             <ImageUploadBox
+              compact
               label={t('products.picture')}
               value={watchedPicture}
               onChange={(dataUrl) => setValue('pictureDataUrl', dataUrl, { shouldDirty: true })}
             />
           </div>
 
-          <p className="mt-3 text-[12px] text-muted">{t('products.openingNote')}</p>
-
           {submitError ? (
-            <div role="alert" className="mt-2 text-[12px] font-medium text-danger">
+            <div role="alert" className="mt-1 text-[12px] font-medium text-danger">
               {submitError}
             </div>
           ) : null}
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              onClick={() => {
-                setEditing(null);
-                setSubmitError('');
-              }}
-            >
-              {t('master.addNew')}
-            </Button>
-            <Button type="submit" variant="primary" disabled={isSubmitting}>
-              {t('common.save')}
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                setEditing(null);
-                setSubmitError('');
-              }}
-            >
-              {t('common.cancel')}
-            </Button>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setEditing(null);
+                  setSubmitError('');
+                  reset({
+                    id: undefined,
+                    name: '',
+                    nameUr: '',
+                    category: 'Metal utensils',
+                    measureCategory: defaultCategory,
+                    unit: defaultUnit,
+                    packing: '',
+                    barcode: nextPreviewSku,
+                    pictureDataUrl: '',
+                    minStock: '0',
+                    cost: '0',
+                    wholesale: '0',
+                    retail: '0',
+                    packRatios: {},
+                  });
+                  focusFirstField();
+                }}
+              >
+                {t('master.addNew')}
+              </Button>
+              <Button ref={saveButtonRef} type="submit" size="sm" variant="primary" disabled={isSubmitting}>
+                {t('common.save')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setEditing(null);
+                  setSubmitError('');
+                  focusFirstField();
+                }}
+              >
+                {t('common.cancel')}
+              </Button>
+            </div>
+            <p className="text-[11px] text-muted">{t('products.openingNote')}</p>
           </div>
         </form>
       </Panel>
 
-      <Panel title={t('products.catalogueTitle')}>
+      <Panel
+        compact
+        title={t('products.catalogueTitle')}
+        className="mb-0 flex min-h-0 flex-1 flex-col"
+        bodyClassName="flex min-h-0 flex-1 flex-col p-2.5"
+      >
         <DataTable
+          compact
+          stickyHeader
+          fillHeight
           columns={columns}
           rows={filteredProducts}
           getRowKey={(r) => r.id}
           emptyText={t('common.noRecords')}
           toolbar={
-            <div className="flex w-full flex-wrap items-end gap-3">
-              <FormField label={t('common.search')} className="w-full min-w-[200px] sm:w-[270px]">
+            <div className="flex w-full flex-wrap items-center gap-2">
+              <div className="flex w-full min-w-[190px] items-center gap-1.5 sm:w-[240px]">
+                <label className="shrink-0 text-[11.5px] font-medium text-muted">
+                  {t('common.search')}
+                </label>
                 <Input
+                  className={COMPACT_INPUT_CLASS}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   onKeyDown={handleSearchKeyDown}
                   placeholder={t('products.searchPlaceholder')}
                 />
-              </FormField>
-              <FormField label={t('products.measureCategory')} className="min-w-[155px]">
+              </div>
+              <div className="flex items-center gap-1.5">
+                <label className="shrink-0 text-[11.5px] font-medium text-muted">
+                  {t('products.measureCategory')}
+                </label>
                 <Select
+                  className={`${COMPACT_SELECT_CLASS} min-w-[125px]`}
                   value={categoryFilter}
                   onChange={(e) => {
                     setCategoryFilter(e.target.value);
@@ -704,9 +812,16 @@ export function ProductsPage() {
                     </option>
                   ))}
                 </Select>
-              </FormField>
-              <FormField label={t('products.stockUnit')} className="min-w-[140px]">
-                <Select value={unitFilter} onChange={(e) => setUnitFilter(e.target.value)}>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <label className="shrink-0 text-[11.5px] font-medium text-muted">
+                  {t('products.stockUnit')}
+                </label>
+                <Select
+                  className={`${COMPACT_SELECT_CLASS} min-w-[110px]`}
+                  value={unitFilter}
+                  onChange={(e) => setUnitFilter(e.target.value)}
+                >
                   <option value="">{t('products.allUnits')}</option>
                   {distinctFilterUnits.map((u) => (
                     <option key={u} value={u}>
@@ -714,9 +829,13 @@ export function ProductsPage() {
                     </option>
                   ))}
                 </Select>
-              </FormField>
-              <FormField label={t('master.status')} className="min-w-[130px]">
+              </div>
+              <div className="flex items-center gap-1.5">
+                <label className="shrink-0 text-[11.5px] font-medium text-muted">
+                  {t('master.status')}
+                </label>
                 <Select
+                  className={`${COMPACT_SELECT_CLASS} min-w-[110px]`}
                   value={statusFilter}
                   onChange={(e) =>
                     setStatusFilter(e.target.value as 'active' | 'all' | 'inactive')
@@ -726,9 +845,10 @@ export function ProductsPage() {
                   <option value="all">{t('master.allStatuses')}</option>
                   <option value="inactive">{t('master.inactive')}</option>
                 </Select>
-              </FormField>
+              </div>
               <Button
                 type="button"
+                size="sm"
                 onClick={() => {
                   setSearch('');
                   setCategoryFilter('');
@@ -738,6 +858,9 @@ export function ProductsPage() {
               >
                 {t('common.resetFilters')}
               </Button>
+              <span className="ms-auto text-[11.5px] text-muted">
+                <bdi className="num-ltr font-medium text-ink">{filteredProducts.length}</bdi>
+              </span>
             </div>
           }
         />

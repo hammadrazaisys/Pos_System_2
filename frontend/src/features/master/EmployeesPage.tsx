@@ -11,6 +11,10 @@ import {
 import { erpService } from '@/services/erpService';
 import { createRequestId } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
+import {
+  COMPACT_INPUT_CLASS,
+  useKeyboardFormNav,
+} from '@/hooks/useKeyboardFormNav';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Panel } from '@/components/common/Panel';
 import { FormField } from '@/components/common/FormField';
@@ -32,6 +36,13 @@ export function EmployeesPage() {
   const [statusFilter, setStatusFilter] = React.useState<'active' | 'all' | 'inactive'>('active');
   const [submitError, setSubmitError] = React.useState('');
   const [deleteTarget, setDeleteTarget] = React.useState<Employee | null>(null);
+  const formRef = React.useRef<HTMLFormElement>(null);
+  const saveButtonRef = React.useRef<HTMLButtonElement>(null);
+  const { focusFirstField, handleFocusCapture, handleKeyDown } = useKeyboardFormNav({
+    formRef,
+    saveButtonRef,
+    firstFieldSelector: '#emp-name',
+  });
 
   const loadEmployees = React.useCallback(async () => {
     const res = await erpService.listEmployees();
@@ -90,7 +101,8 @@ export function EmployeesPage() {
         pictureDataUrl: '',
       });
     }
-  }, [editing, reset]);
+    focusFirstField();
+  }, [editing, focusFirstField, reset]);
 
   const currentPicture = watch('pictureDataUrl');
   const previewCode = editing ? editing.code : `EMP-${String(employees.length + 1).padStart(3, '0')} (Auto)`;
@@ -115,6 +127,7 @@ export function EmployeesPage() {
     });
     await loadEmployees();
     showToast(t('master.saved'), 'success');
+    focusFirstField();
   };
 
   const handleToggleActive = async (row: Employee) => {
@@ -241,59 +254,83 @@ export function EmployeesPage() {
   ];
 
   return (
-    <div>
-      <PageHeader title={t('routes.employees')} subtitle={t('navGroups.master')} />
+    <div className="flex flex-col lg:h-full lg:min-h-0">
+      <PageHeader compact title={t('routes.employees')} subtitle={t('navGroups.master')} />
 
-      <Panel title={t('employees.profileTitle')} padded>
-        <form onSubmit={handleSubmit(onSubmit)} className="mx-auto max-w-[1100px]" noValidate>
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_190px]">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <FormField label={t('master.codeAuto')} htmlFor="emp-code">
-                <Input id="emp-code" value={previewCode} readOnly forceLtr />
+      <Panel
+        compact
+        title={t('employees.profileTitle')}
+        className="mb-2 shrink-0 lg:max-h-[45%] lg:overflow-y-auto"
+        bodyClassName="p-2.5"
+      >
+        <form
+          ref={formRef}
+          onSubmit={handleSubmit(onSubmit)}
+          onFocusCapture={handleFocusCapture}
+          onKeyDown={handleKeyDown}
+          className="w-full"
+          noValidate
+        >
+          <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_152px]">
+            <div className="grid grid-cols-1 gap-x-2.5 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-12">
+              <FormField compact className="lg:col-span-2" label={t('master.codeAuto')} htmlFor="emp-code">
+                <Input id="emp-code" className={COMPACT_INPUT_CLASS} value={previewCode} readOnly forceLtr />
               </FormField>
 
               <FormField
+                compact
+                className="lg:col-span-4"
                 label={t('employees.name')}
                 htmlFor="emp-name"
                 required
                 error={errors.name?.message ? t(errors.name.message) : undefined}
               >
-                <Input id="emp-name" {...register('name')} />
+                <Input id="emp-name" className={COMPACT_INPUT_CLASS} {...register('name')} />
               </FormField>
 
               <FormField
+                compact
+                className="lg:col-span-3"
                 label={t('employees.designation')}
                 htmlFor="emp-designation"
                 error={errors.designation?.message ? t(errors.designation.message) : undefined}
               >
-                <Input id="emp-designation" {...register('designation')} />
+                <Input id="emp-designation" className={COMPACT_INPUT_CLASS} {...register('designation')} />
               </FormField>
 
               <FormField
+                compact
+                className="lg:col-span-3"
                 label={t('employees.phone')}
                 htmlFor="emp-phone"
                 error={errors.phone?.message ? t(errors.phone.message) : undefined}
               >
-                <Input id="emp-phone" type="tel" {...register('phone')} />
+                <Input id="emp-phone" type="tel" className={COMPACT_INPUT_CLASS} {...register('phone')} />
               </FormField>
 
               <FormField
+                compact
+                className="lg:col-span-3"
                 label={t('employees.email')}
                 htmlFor="emp-email"
                 error={errors.email?.message ? t(errors.email.message) : undefined}
               >
-                <Input id="emp-email" type="email" {...register('email')} />
+                <Input id="emp-email" type="email" className={COMPACT_INPUT_CLASS} {...register('email')} />
               </FormField>
 
               <FormField
+                compact
+                className="sm:col-span-2 lg:col-span-6"
                 label={t('employees.address')}
                 htmlFor="emp-address"
                 error={errors.address?.message ? t(errors.address.message) : undefined}
               >
-                <Input id="emp-address" {...register('address')} />
+                <Input id="emp-address" className={COMPACT_INPUT_CLASS} {...register('address')} />
               </FormField>
 
               <FormField
+                compact
+                className="lg:col-span-3"
                 label={t('employees.salary')}
                 htmlFor="emp-salary"
                 error={errors.salary?.message ? t(errors.salary.message) : undefined}
@@ -303,69 +340,102 @@ export function EmployeesPage() {
                   type="number"
                   min="0"
                   step="0.01"
+                  className={COMPACT_INPUT_CLASS}
                   {...register('salary')}
                 />
               </FormField>
             </div>
 
             <ImageUploadBox
+              compact
               label={t('employees.picture')}
               value={currentPicture}
               onChange={(dataUrl) => setValue('pictureDataUrl', dataUrl, { shouldDirty: true })}
             />
           </div>
 
-          <p className="mt-3 text-[12px] text-muted">{t('employees.note')}</p>
-
           {submitError ? (
-            <div role="alert" className="mt-2 text-[12px] font-medium text-danger">
+            <div role="alert" className="mt-1 text-[12px] font-medium text-danger">
               {submitError}
             </div>
           ) : null}
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              onClick={() => {
-                setEditing(null);
-                setSubmitError('');
-              }}
-            >
-              {t('master.addNew')}
-            </Button>
-            <Button type="submit" variant="primary" disabled={isSubmitting}>
-              {t('common.save')}
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                setEditing(null);
-                setSubmitError('');
-              }}
-            >
-              {t('common.cancel')}
-            </Button>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setEditing(null);
+                  setSubmitError('');
+                  reset({
+                    id: undefined,
+                    name: '',
+                    designation: '',
+                    phone: '',
+                    email: '',
+                    address: '',
+                    salary: '0',
+                    pictureDataUrl: '',
+                  });
+                  focusFirstField();
+                }}
+              >
+                {t('master.addNew')}
+              </Button>
+              <Button ref={saveButtonRef} type="submit" size="sm" variant="primary" disabled={isSubmitting}>
+                {t('common.save')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setEditing(null);
+                  setSubmitError('');
+                  focusFirstField();
+                }}
+              >
+                {t('common.cancel')}
+              </Button>
+            </div>
+            <p className="text-[11px] text-muted">{t('employees.note')}</p>
           </div>
         </form>
       </Panel>
 
-      <Panel title={t('employees.directoryTitle')}>
+      <Panel
+        compact
+        title={t('employees.directoryTitle')}
+        className="mb-0 flex min-h-0 flex-1 flex-col"
+        bodyClassName="flex min-h-0 flex-1 flex-col p-2.5"
+      >
         <DataTable
+          compact
+          stickyHeader
+          fillHeight
           columns={columns}
           rows={filtered}
           getRowKey={(r) => r.id}
           emptyText={t('common.noRecords')}
           toolbar={
-            <div className="flex w-full flex-wrap items-end gap-3">
-              <FormField label={t('common.search')} className="w-full min-w-[200px] sm:w-[280px]">
+            <div className="flex w-full flex-wrap items-center gap-2">
+              <div className="flex w-full min-w-[200px] items-center gap-1.5 sm:w-[270px]">
+                <label className="shrink-0 text-[11.5px] font-medium text-muted">
+                  {t('common.search')}
+                </label>
                 <Input
+                  className={COMPACT_INPUT_CLASS}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={t('common.searchPlaceholder')}
                 />
-              </FormField>
-              <FormField label={t('master.status')} className="min-w-[150px]">
+              </div>
+              <div className="flex items-center gap-1.5">
+                <label className="shrink-0 text-[11.5px] font-medium text-muted">
+                  {t('master.status')}
+                </label>
                 <Select
+                  className={`${COMPACT_INPUT_CLASS} min-w-[130px]`}
                   value={statusFilter}
                   onChange={(e) =>
                     setStatusFilter(e.target.value as 'active' | 'all' | 'inactive')
@@ -375,7 +445,10 @@ export function EmployeesPage() {
                   <option value="all">{t('master.allStatuses')}</option>
                   <option value="inactive">{t('master.inactive')}</option>
                 </Select>
-              </FormField>
+              </div>
+              <span className="ms-auto text-[11.5px] text-muted">
+                <bdi className="num-ltr font-medium text-ink">{filtered.length}</bdi>
+              </span>
             </div>
           }
         />

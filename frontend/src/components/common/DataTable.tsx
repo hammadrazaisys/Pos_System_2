@@ -19,6 +19,10 @@ export interface DataTableProps<T> {
   emptyText?: string;
   toolbar?: React.ReactNode;
   className?: string;
+  tableContainerClassName?: string;
+  compact?: boolean;
+  stickyHeader?: boolean;
+  fillHeight?: boolean;
   onRowClick?: (row: T) => void;
 }
 
@@ -29,6 +33,10 @@ export function DataTable<T>({
   emptyText = 'No matching records',
   toolbar,
   className,
+  tableContainerClassName,
+  compact = false,
+  stickyHeader = false,
+  fillHeight = false,
   onRowClick,
 }: DataTableProps<T>) {
   const [sortKey, setSortKey] = React.useState<string | null>(null);
@@ -65,13 +73,30 @@ export function DataTable<T>({
   const hasFooter = columns.some((c) => c.footer !== undefined);
 
   return (
-    <div className={cn('w-full', className)}>
+    <div
+      className={cn(
+        'w-full',
+        fillHeight && 'flex min-h-0 flex-1 flex-col',
+        className,
+      )}
+    >
       {toolbar ? (
-        <div className="mb-4 flex flex-wrap items-end gap-4">
+        <div
+          className={cn(
+            'flex shrink-0 flex-wrap items-end',
+            compact ? 'mb-2 gap-2' : 'mb-4 gap-4',
+          )}
+        >
           {toolbar}
         </div>
       ) : null}
-      <div className="thin-scroll w-full overflow-x-auto rounded-[6px] border border-line">
+      <div
+        className={cn(
+          'thin-scroll w-full overflow-x-auto rounded-[6px] border border-line',
+          fillHeight && 'min-h-[160px] flex-1 overflow-y-auto',
+          tableContainerClassName,
+        )}
+      >
         <table className="w-full border-collapse text-start tabular-nums">
           <thead>
             <tr>
@@ -82,7 +107,9 @@ export function DataTable<T>({
                   <th
                     key={col.key}
                     className={cn(
-                      'whitespace-nowrap border-b border-line bg-table-head px-3 py-[10px] text-[12px] font-semibold text-table-head-text',
+                      'whitespace-nowrap border-b border-line bg-table-head font-semibold text-table-head-text',
+                      compact ? 'px-2 py-1.5 text-[11.5px]' : 'px-3 py-[10px] text-[12px]',
+                      stickyHeader && 'sticky top-0 z-10',
                       col.align === 'end' ? 'text-end' : 'text-start',
                       col.className,
                     )}
@@ -113,7 +140,7 @@ export function DataTable<T>({
           <tbody>
             {sortedRows.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} className="px-3 py-8 text-center text-[13px] text-muted">
+                <td colSpan={columns.length} className={cn('px-3 text-center text-[13px] text-muted', compact ? 'py-5' : 'py-8')}>
                   {emptyText}
                 </td>
               </tr>
@@ -131,7 +158,8 @@ export function DataTable<T>({
                     <td
                       key={col.key}
                       className={cn(
-                        'whitespace-nowrap px-3 py-[10px] text-[12.5px] first:font-medium',
+                        'whitespace-nowrap first:font-medium',
+                        compact ? 'px-2 py-1.5 text-[12px]' : 'px-3 py-[10px] text-[12.5px]',
                         col.align === 'end' ? 'num text-end' : 'text-start',
                         col.className,
                       )}

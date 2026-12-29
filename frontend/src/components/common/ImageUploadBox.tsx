@@ -10,6 +10,7 @@ export interface ImageUploadBoxProps {
   value: string;
   onChange: (dataUrl: string) => void;
   emptyLabel?: string;
+  compact?: boolean;
 }
 
 export function ImageUploadBox({
@@ -17,6 +18,7 @@ export function ImageUploadBox({
   value,
   onChange,
   emptyLabel,
+  compact = false,
 }: ImageUploadBoxProps) {
   const { t } = useTranslation();
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -44,18 +46,30 @@ export function ImageUploadBox({
   };
 
   return (
-    <div className="grid gap-2">
-      <span className="text-[12.5px] font-medium text-ink">{label}</span>
-      <div className="flex min-h-[132px] items-center justify-center rounded-[7px] border border-line bg-brand-tint p-3">
+    <div className={compact ? 'grid gap-1' : 'grid gap-2'}>
+      <span className={compact ? 'text-[11.5px] font-medium leading-tight text-ink' : 'text-[12.5px] font-medium text-ink'}>
+        {label}
+      </span>
+      <div
+        className={
+          compact
+            ? 'flex min-h-[68px] items-center justify-center rounded-[6px] border border-line bg-brand-tint p-1.5'
+            : 'flex min-h-[132px] items-center justify-center rounded-[7px] border border-line bg-brand-tint p-3'
+        }
+      >
         {value ? (
           <img
             src={value}
             alt={label}
-            className="erp-logo-unframed max-h-[104px] max-w-[180px]"
+            className={
+              compact
+                ? 'erp-logo-unframed max-h-[56px] max-w-[128px]'
+                : 'erp-logo-unframed max-h-[104px] max-w-[180px]'
+            }
           />
         ) : (
-          <div className="flex flex-col items-center gap-1.5 text-center text-[12px] text-muted">
-            <ImageOff className="h-5 w-5" />
+          <div className={compact ? 'flex flex-col items-center gap-1 text-center text-[11px] text-muted' : 'flex flex-col items-center gap-1.5 text-center text-[12px] text-muted'}>
+            <ImageOff className={compact ? 'h-4 w-4' : 'h-5 w-5'} />
             <span>{emptyLabel ?? t('master.noPicture')}</span>
           </div>
         )}

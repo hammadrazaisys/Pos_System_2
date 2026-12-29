@@ -72,6 +72,97 @@ export function AppShell() {
     setMobileNavOpen(false);
   }, [location.pathname, setMobileNavOpen]);
 
+  const isUrdu = i18n.language === 'ur';
+  const navRef = React.useRef<HTMLElement>(null);
+
+  const handleSidebarNavKeyDown = React.useCallback(
+    (event: React.KeyboardEvent<HTMLElement>) => {
+      const nav = navRef.current;
+      if (!nav) return;
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+
+      const items = Array.from(
+        nav.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'),
+      );
+      const index = items.indexOf(target);
+      if (index === -1) return;
+
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        items[(index + 1) % items.length]?.focus();
+        return;
+      }
+      if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        items[(index - 1 + items.length) % items.length]?.focus();
+        return;
+      }
+      if (event.key === 'Home') {
+        event.preventDefault();
+        items[0]?.focus();
+        return;
+      }
+      if (event.key === 'End') {
+        event.preventDefault();
+        items[items.length - 1]?.focus();
+        return;
+      }
+
+      const expandKey = isUrdu ? 'ArrowLeft' : 'ArrowRight';
+      const collapseKey = isUrdu ? 'ArrowRight' : 'ArrowLeft';
+      const groupId = target.dataset.navGroup;
+      const parentGroupId = target.dataset.parentGroup;
+
+      if (event.key === expandKey && groupId) {
+        if (sidebarCollapsed) {
+          event.preventDefault();
+          toggleSidebarCollapsed();
+          setExpandedGroup(groupId as typeof expandedGroup);
+          return;
+        }
+        if (expandedGroup !== groupId) {
+          event.preventDefault();
+          setExpandedGroup(groupId as typeof expandedGroup);
+        }
+        requestAnimationFrame(() => {
+          const firstChild = nav.querySelector<HTMLElement>(
+            `#sidebar-group-${groupId} a[href]`,
+          );
+          firstChild?.focus();
+        });
+        return;
+      }
+
+      if (event.key === collapseKey || event.key === 'Escape') {
+        if (parentGroupId) {
+          event.preventDefault();
+          setExpandedGroup(null);
+          nav.querySelector<HTMLElement>(`button[data-nav-group="${parentGroupId}"]`)?.focus();
+          return;
+        }
+        if (groupId && expandedGroup === groupId && !sidebarCollapsed) {
+          event.preventDefault();
+          setExpandedGroup(null);
+          return;
+        }
+        if (event.key === 'Escape' && mobileNavOpen) {
+          event.preventDefault();
+          setMobileNavOpen(false);
+        }
+      }
+    },
+    [
+      expandedGroup,
+      isUrdu,
+      mobileNavOpen,
+      setExpandedGroup,
+      setMobileNavOpen,
+      sidebarCollapsed,
+      toggleSidebarCollapsed,
+    ],
+  );
+
   // Enforce permission-aware route guard on direct navigation
   React.useEffect(() => {
     if (session && currentRoute && !isRouteAllowed(session, currentRoute.id)) {
@@ -81,8 +172,11 @@ export function AppShell() {
   }, [currentRoute, navigate, session, showToast, t]);
 
   const routeDenied = Boolean(session && currentRoute && !isRouteAllowed(session, currentRoute.id));
+  const isCompactMasterRoute = Boolean(
+    currentRoute &&
+      ['suppliers', 'customers', 'parties', 'products', 'employees'].includes(currentRoute.id),
+  );
 
-  const isUrdu = i18n.language === 'ur';
   const businessDisplayName = isUrdu
     ? settings?.businessNameUr || settings?.businessName || t('app.name')
     : settings?.businessName || t('app.name');
@@ -168,7 +262,12 @@ export function AppShell() {
           </div>
         ) : null}
 
-        <nav className="thin-scroll flex-1 overflow-y-auto overflow-x-hidden pe-0.5">
+        <nav
+          ref={navRef}
+          aria-label={t('app.workspace')}
+          onKeyDown={handleSidebarNavKeyDown}
+          className="thin-scroll flex-1 overflow-y-auto overflow-x-hidden pe-0.5"
+        >
           <NavLink
             to="/"
             end
@@ -200,8 +299,10 @@ export function AppShell() {
               <div key={group.id} className="my-0.5">
                 <button
                   type="button"
+                  data-nav-group={group.id}
                   title={t(group.labelKey)}
                   aria-expanded={isExpanded}
+                  aria-controls={!sidebarCollapsed ? `sidebar-group-${group.id}` : undefined}
                   onClick={() => {
                     if (sidebarCollapsed) {
                       toggleSidebarCollapsed();
@@ -231,13 +332,17 @@ export function AppShell() {
                 </button>
 
                 {isExpanded ? (
-                  <div className="my-1 ms-[19px] border-s border-white/25 ps-2.5">
+                  <div
+                    id={`sidebar-group-${group.id}`}
+                    className="my-1 ms-[19px] border-s border-white/25 ps-2.5"
+                  >
                     {visibleItems.map((itemId) => {
                       const def = ROUTE_DEFINITIONS[itemId];
                       return (
                         <NavLink
                           key={itemId}
                           to={def.path}
+                          data-parent-group={group.id}
                           className={({ isActive }) =>
                             cn(
                               'subnav-item flex w-full items-center gap-1.5 rounded-[5px] px-2 py-2 text-start text-[12px] leading-snug transition-colors',
@@ -349,7 +454,14 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1560px] flex-1 p-4 sm:p-6">
+        <main
+          className={cn(
+            'mx-auto w-full flex-1',
+            isCompactMasterRoute
+              ? 'max-w-none p-3 sm:p-4 lg:flex lg:h-[calc(100dvh-65px)] lg:flex-col lg:overflow-hidden lg:p-3'
+              : 'max-w-[1560px] p-4 sm:p-6',
+          )}
+        >
           <React.Suspense
             fallback={<div className="p-6 text-[13px] text-muted">{t('common.loading')}</div>}
           >
