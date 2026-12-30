@@ -328,6 +328,22 @@ export interface IErpService {
   setAutoBackupEnabled(
     enabled: boolean,
   ): Promise<ServiceResult<{ autoBackupEnabled: boolean }>>;
+  validateRestoreBackup?(
+    source: BackupRestoreSource,
+  ): Promise<
+    ServiceResult<{
+      valid: boolean;
+      inspection: {
+        schemaVersion: number;
+        checksumSha256: string;
+        byteSize: number;
+        businessDate: string;
+        isOwnerInitialized: boolean;
+        activeOwnerCount: number;
+        tableCount: number;
+      };
+    }>
+  >;
   restoreBackup(
     source: BackupRestoreSource,
     meta: CommandMeta,

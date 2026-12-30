@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -155,6 +156,7 @@ export function mirrorBackupToExternal(
 }
 
 let backupCreationInFlight = false;
+let restoreInFlight = false;
 
 export function safeResolveBackupFilePath(fileName: string): string {
   const clean = fileName.trim();
@@ -230,6 +232,66 @@ function toBackupMetaDto(row: {
   };
 }
 
+function resolveBackendRootForMigrations(): string {
+  let current = path.resolve(__dirname);
+  for (let i = 0; i < 8; i += 1) {
+    if (
+      fs.existsSync(path.join(current, 'prisma', 'schema.prisma')) &&
+      fs.existsSync(path.join(current, 'prisma', 'migrations', 'migration_lock.toml')) &&
+      fs.existsSync(path.join(current, 'node_modules', 'prisma', 'build', 'index.js'))
+    ) {
+      return current;
+    }
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  throw new Error('Backend root for Prisma migrations could not be resolved');
+}
+
+function listKnownMigrationNames(backendRoot: string): string[] {
+  const migrationsDir = path.join(backendRoot, 'prisma', 'migrations');
+  if (!fs.existsSync(migrationsDir)) return [];
+  return fs
+    .readdirSync(migrationsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(migrationsDir, entry.name, 'migration.sql')))
+    .map((entry) => entry.name)
+    .sort();
+}
+
+function runPrismaMigrateDeployOnFile(dbFilePath: string, backendRoot: string): Promise<void> {
+  const prismaCliPath = path.join(backendRoot, 'node_modules', 'prisma', 'build', 'index.js');
+  const schemaPath = path.join(backendRoot, 'prisma', 'schema.prisma');
+  const dbUrl = `file:${path.resolve(dbFilePath)}?connection_limit=1&socket_timeout=30`;
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [prismaCliPath, 'migrate', 'deploy', '--schema', schemaPath], {
+      cwd: backendRoot,
+      env: {
+        ...process.env,
+        DATABASE_URL: dbUrl,
+        ELECTRON_RUN_AS_NODE: '1',
+        PRISMA_HIDE_UPDATE_MESSAGE: '1',
+        CHECKPOINT_DISABLE: '1',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+    let stderr = '';
+    let stdout = '';
+    child.stdout?.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString('utf8');
+    });
+    child.stderr?.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString('utf8');
+    });
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`Prisma migrate deploy on restored backup failed (exit ${code}): ${stderr || stdout}`));
+    });
+  });
+}
+
 export interface ValidatedBackupInspection {
   schemaVersion: number;
   checksumSha256: string;
@@ -238,6 +300,7 @@ export interface ValidatedBackupInspection {
   isOwnerInitialized: boolean;
   activeOwnerCount: number;
   tableCount: number;
+  pendingMigrationCount: number;
 }
 
 export async function inspectAndValidateSqliteBackupFile(
@@ -304,6 +367,21 @@ export async function inspectAndValidateSqliteBackupFile(
       throw validationError('backup.incompleteMigrationHistory');
     }
 
+    const appliedMigrations = await inspector.$queryRawUnsafe<Array<{ migration_name: string }>>(
+      'SELECT migration_name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL',
+    );
+    const knownMigrations = listKnownMigrationNames(resolveBackendRootForMigrations());
+    const knownSet = new Set(knownMigrations);
+    const appliedSet = new Set(appliedMigrations.map((m) => m.migration_name));
+    if (knownMigrations.length > 0) {
+      for (const name of appliedSet) {
+        if (!knownSet.has(name)) {
+          throw validationError('backup.unsupportedSchemaVersion');
+        }
+      }
+    }
+    const pendingMigrationCount = knownMigrations.filter((name) => !appliedSet.has(name)).length;
+
     const wsRows = await inspector.$queryRawUnsafe<
       Array<{ schemaVersion: number; businessDate: string; isOwnerInitialized: number | boolean }>
     >('SELECT schemaVersion, businessDate, isOwnerInitialized FROM "WorkspaceConfig" WHERE id = \'ws_default\' LIMIT 1');
@@ -344,6 +422,7 @@ export async function inspectAndValidateSqliteBackupFile(
       isOwnerInitialized,
       activeOwnerCount,
       tableCount: tableSet.size,
+      pendingMigrationCount,
     };
   } catch (err) {
     if (err instanceof Error && err.name === 'AppError') {
@@ -639,16 +718,119 @@ export async function getBackupDownloadFile(backupId: string): Promise<{
       }
     }
 
-    async function swapDatabaseFileSafely(sourcePath: string, targetLiveDbPath: string): Promise<void> {
-      await disconnectPrisma(prisma);
-      for (const suffix of ['-wal', '-shm']) {
-        const sidecar = `${targetLiveDbPath}${suffix}`;
-        if (fs.existsSync(sidecar)) {
-          fs.rmSync(sidecar, { force: true });
+    async function renameFileWithRetry(sourcePath: string, targetPath: string): Promise<void> {
+      const maxAttempts = 6;
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        try {
+          fs.renameSync(sourcePath, targetPath);
+          return;
+        } catch (err) {
+          const code = (err as NodeJS.ErrnoException | undefined)?.code;
+          const retryable = code === 'EPERM' || code === 'EBUSY' || code === 'EACCES';
+          if (!retryable || attempt === maxAttempts) {
+            throw err;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 60 * attempt));
         }
       }
-      fs.copyFileSync(sourcePath, targetLiveDbPath);
-      await connectWithRetry(3, 50, prisma);
+    }
+
+    function stageAndFsyncDatabaseCopy(sourcePath: string, targetLiveDbPath: string): string {
+      const dir = path.dirname(targetLiveDbPath);
+      fs.mkdirSync(dir, { recursive: true });
+      const token = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
+      const tempPath = path.join(dir, `${path.basename(targetLiveDbPath)}.restore-${token}.db`);
+      try {
+        fs.copyFileSync(sourcePath, tempPath);
+        const fd = fs.openSync(tempPath, 'r+');
+        try {
+          fs.fsyncSync(fd);
+        } finally {
+          fs.closeSync(fd);
+        }
+        const sourceHash = sha256File(sourcePath);
+        const stagedHash = sha256File(tempPath);
+        if (stagedHash !== sourceHash) {
+          throw new Error('Staged database copy checksum mismatch');
+        }
+        return tempPath;
+      } catch (err) {
+        fs.rmSync(tempPath, { force: true });
+        throw err;
+      }
+    }
+
+    async function swapDatabaseFileSafely(
+      sourcePath: string,
+      targetLiveDbPath: string,
+      options?: { migrateStaged?: boolean },
+    ): Promise<void> {
+      // Stage, fsync, and checksum-verify a temp copy in the same directory before touching the live DB.
+      const tempPath = stageAndFsyncDatabaseCopy(sourcePath, targetLiveDbPath);
+      const token = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+      const parkedSidecars: Array<{ original: string; parked: string }> = [];
+      let renamed = false;
+
+      try {
+        if (options?.migrateStaged) {
+          // Bring older-release backups up to the current Prisma schema on the staged copy first,
+          // so the live database stays untouched if migration fails.
+          const backendRoot = resolveBackendRootForMigrations();
+          await runPrismaMigrateDeployOnFile(tempPath, backendRoot);
+          for (const suffix of ['-wal', '-shm', '-journal']) {
+            const tempSidecar = `${tempPath}${suffix}`;
+            if (fs.existsSync(tempSidecar)) {
+              fs.rmSync(tempSidecar, { force: true });
+            }
+          }
+          const fd = fs.openSync(tempPath, 'r+');
+          try {
+            fs.fsyncSync(fd);
+          } finally {
+            fs.closeSync(fd);
+          }
+        }
+
+        await disconnectPrisma(prisma);
+        for (const suffix of ['-wal', '-shm', '-journal']) {
+          const sidecar = `${targetLiveDbPath}${suffix}`;
+          if (fs.existsSync(sidecar)) {
+            const parked = `${sidecar}.stale-${token}`;
+            await renameFileWithRetry(sidecar, parked);
+            parkedSidecars.push({ original: sidecar, parked });
+          }
+        }
+
+        await renameFileWithRetry(tempPath, targetLiveDbPath);
+        renamed = true;
+
+        for (const entry of parkedSidecars) {
+          fs.rmSync(entry.parked, { force: true });
+        }
+
+        await connectWithRetry(3, 50, prisma);
+      } catch (err) {
+        if (!renamed) {
+          // Live database was not replaced yet; restore sidecars and reconnect cleanly.
+          for (const entry of parkedSidecars) {
+            if (fs.existsSync(entry.parked) && !fs.existsSync(entry.original)) {
+              fs.renameSync(entry.parked, entry.original);
+            }
+          }
+          for (const suffix of ['', '-wal', '-shm', '-journal']) {
+            fs.rmSync(`${tempPath}${suffix}`, { force: true });
+          }
+          await connectWithRetry(3, 50, prisma).catch(() => undefined);
+        }
+        throw err;
+      } finally {
+        for (const suffix of ['', '-wal', '-shm', '-journal']) {
+          const tempFile = `${tempPath}${suffix}`;
+          if (fs.existsSync(tempFile)) {
+            fs.rmSync(tempFile, { force: true });
+          }
+        }
+      }
     }
 
     export async function restoreFromBackup(
@@ -662,6 +844,9 @@ export async function getBackupDownloadFile(backupId: string): Promise<{
       restoredChecksum: string;
       requiresReauth: boolean;
     }> {
+      if (restoreInFlight) {
+        throw conflictError('backup.restoreAlreadyInProgress');
+      }
       if (!actor.isProtectedOwner) {
         throw forbiddenError('backup.protectedOwnerRequired');
       }
@@ -669,10 +854,16 @@ export async function getBackupDownloadFile(backupId: string): Promise<{
         throw validationError('backup.restoreConfirmationRequired');
       }
 
-      const { candidatePath, cleanupTemp, expectedChecksum } = await resolveCandidateToTempOrFile(input);
-      const liveDbPath = getActiveSqliteDbPath();
-
+      restoreInFlight = true;
+      let candidatePath: string | null = null;
+      let cleanupTemp = false;
       try {
+        const resolved = await resolveCandidateToTempOrFile(input);
+        candidatePath = resolved.candidatePath;
+        cleanupTemp = resolved.cleanupTemp;
+        const expectedChecksum = resolved.expectedChecksum;
+        const liveDbPath = getActiveSqliteDbPath();
+
         // 1. Validate candidate backup before touching live DB
         const inspection = await inspectAndValidateSqliteBackupFile(candidatePath, expectedChecksum);
 
@@ -697,7 +888,9 @@ export async function getBackupDownloadFile(backupId: string): Promise<{
           // restorable afterwards.
           const historyBeforeRestore = await prisma.backupHistory.findMany();
 
-          await swapDatabaseFileSafely(candidatePath, liveDbPath);
+          await swapDatabaseFileSafely(candidatePath, liveDbPath, {
+            migrateStaged: inspection.pendingMigrationCount > 0,
+          });
 
           if (input.simulateFailureStage === 'post_validation') {
             throw new Error('Simulated post-restore validation failure');
@@ -805,7 +998,8 @@ export async function getBackupDownloadFile(backupId: string): Promise<{
           setMaintenanceMode(false);
         }
       } finally {
-        if (cleanupTemp && fs.existsSync(candidatePath)) {
+        restoreInFlight = false;
+        if (cleanupTemp && candidatePath && fs.existsSync(candidatePath)) {
           fs.rmSync(candidatePath, { force: true });
         }
       }

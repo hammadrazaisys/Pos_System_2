@@ -1,7 +1,113 @@
+import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DesktopLogger } from './logger';
+
+function sha256File(filePath: string): string {
+  const hash = crypto.createHash('sha256');
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const buf = Buffer.allocUnsafe(64 * 1024);
+    let bytesRead = 0;
+    while ((bytesRead = fs.readSync(fd, buf, 0, buf.length, null)) > 0) {
+      hash.update(buf.subarray(0, bytesRead));
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
+  return hash.digest('hex');
+}
+
+async function renameWithRetry(sourcePath: string, targetPath: string): Promise<void> {
+  const maxAttempts = 6;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      fs.renameSync(sourcePath, targetPath);
+      return;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException | undefined)?.code;
+      const retryable = code === 'EPERM' || code === 'EBUSY' || code === 'EACCES';
+      if (!retryable || attempt === maxAttempts) {
+        throw err;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 60 * attempt));
+    }
+  }
+}
+
+function removeSqliteSidecars(databasePath: string): void {
+  for (const suffix of ['-wal', '-shm', '-journal']) {
+    const sidecar = `${databasePath}${suffix}`;
+    if (fs.existsSync(sidecar)) {
+      fs.rmSync(sidecar, { force: true });
+    }
+  }
+}
+
+async function rollbackDatabaseFromSafetyBackup(
+  safetyBackupPath: string,
+  databasePath: string,
+  logger: DesktopLogger,
+): Promise<void> {
+  if (!fs.existsSync(safetyBackupPath)) {
+    throw new Error(`Pre-migration safety backup not found at ${safetyBackupPath}`);
+  }
+  const dir = path.dirname(databasePath);
+  fs.mkdirSync(dir, { recursive: true });
+  const token = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
+  const tempPath = path.join(dir, `${path.basename(databasePath)}.rollback-${token}.tmp`);
+  const parkedSidecars: Array<{ original: string; parked: string }> = [];
+  let renamed = false;
+
+  try {
+    fs.copyFileSync(safetyBackupPath, tempPath);
+    const fd = fs.openSync(tempPath, 'r+');
+    try {
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    const backupHash = sha256File(safetyBackupPath);
+    const stagedHash = sha256File(tempPath);
+    if (stagedHash !== backupHash) {
+      throw new Error('Staged rollback copy checksum mismatch');
+    }
+
+    for (const suffix of ['-wal', '-shm', '-journal']) {
+      const sidecar = `${databasePath}${suffix}`;
+      if (fs.existsSync(sidecar)) {
+        const parked = `${sidecar}.rollback-${token}`;
+        await renameWithRetry(sidecar, parked);
+        parkedSidecars.push({ original: sidecar, parked });
+      }
+    }
+
+    await renameWithRetry(tempPath, databasePath);
+    renamed = true;
+
+    for (const entry of parkedSidecars) {
+      fs.rmSync(entry.parked, { force: true });
+    }
+
+    logger.info('Automatically rolled back database from pre-migration safety backup', {
+      databasePath,
+      safetyBackupPath,
+    });
+  } catch (err) {
+    if (!renamed) {
+      for (const entry of parkedSidecars) {
+        if (fs.existsSync(entry.parked) && !fs.existsSync(entry.original)) {
+          fs.renameSync(entry.parked, entry.original);
+        }
+      }
+    }
+    if (fs.existsSync(tempPath)) {
+      fs.rmSync(tempPath, { force: true });
+    }
+    throw err;
+  }
+}
 
 export interface DbMigrationResult {
   isFreshInstall: boolean;
@@ -112,46 +218,52 @@ export async function prepareAndMigrateDatabase(params: {
     const clientSeedPath = path.join(backendRoot, 'prisma', 'client-seed.sqlite');
     if (fs.existsSync(clientSeedPath)) {
       fs.mkdirSync(path.dirname(databasePath), { recursive: true });
-      fs.copyFileSync(clientSeedPath, databasePath);
-      const todayIso = new Date().toLocaleDateString('en-CA');
-      const setDateScript = `
-        const { PrismaClient } = require(process.env.PRISMA_CLIENT_PATH);
-        (async () => {
-          const prisma = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL } } });
-          try {
-            await prisma.workspaceConfig.updateMany({ data: { businessDate: ${JSON.stringify(todayIso)} } });
-          } finally {
-            await prisma.$disconnect();
-          }
-        })().catch((e) => { console.error(e.message || String(e)); process.exit(1); });
-      `;
-      await runPrismaInspectScript({
-        nodeExecPath,
-        backendRoot,
-        databasePath,
-        script: setDateScript,
-      });
-      const deploySeedRes = await runNodeScript(
-        nodeExecPath,
-        [prismaCliPath, 'migrate', 'deploy', '--schema', schemaPath],
-        {
-          DATABASE_URL: sqliteFileUrl(databasePath),
-          PRISMA_HIDE_UPDATE_MESSAGE: '1',
-          CHECKPOINT_DISABLE: '1',
-        },
-        backendRoot,
-      );
-      if (deploySeedRes.code !== 0) {
-        throw new Error(
-          `Prisma migrate deploy on seeded DB failed (exit ${deploySeedRes.code}): ${deploySeedRes.stderr || deploySeedRes.stdout}`,
+      try {
+        fs.copyFileSync(clientSeedPath, databasePath);
+        const todayIso = new Date().toLocaleDateString('en-CA');
+        const setDateScript = `
+          const { PrismaClient } = require(process.env.PRISMA_CLIENT_PATH);
+          (async () => {
+            const prisma = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL } } });
+            try {
+              await prisma.workspaceConfig.updateMany({ data: { businessDate: ${JSON.stringify(todayIso)} } });
+            } finally {
+              await prisma.$disconnect();
+            }
+          })().catch((e) => { console.error(e.message || String(e)); process.exit(1); });
+        `;
+        await runPrismaInspectScript({
+          nodeExecPath,
+          backendRoot,
+          databasePath,
+          script: setDateScript,
+        });
+        const deploySeedRes = await runNodeScript(
+          nodeExecPath,
+          [prismaCliPath, 'migrate', 'deploy', '--schema', schemaPath],
+          {
+            DATABASE_URL: sqliteFileUrl(databasePath),
+            PRISMA_HIDE_UPDATE_MESSAGE: '1',
+            CHECKPOINT_DISABLE: '1',
+          },
+          backendRoot,
         );
+        if (deploySeedRes.code !== 0) {
+          throw new Error(
+            `Prisma migrate deploy on seeded DB failed (exit ${deploySeedRes.code}): ${deploySeedRes.stderr || deploySeedRes.stdout}`,
+          );
+        }
+        logger.info('Initialized fresh client database from preconfigured seed', { businessDate: todayIso });
+        return {
+          isFreshInstall: true,
+          appliedCount: knownMigrations.length,
+          safetyBackupPath: null,
+        };
+      } catch (seedErr) {
+        removeSqliteSidecars(databasePath);
+        fs.rmSync(databasePath, { force: true });
+        throw seedErr;
       }
-      logger.info('Initialized fresh client database from preconfigured seed', { businessDate: todayIso });
-      return {
-        isFreshInstall: true,
-        appliedCount: knownMigrations.length,
-        safetyBackupPath: null,
-      };
     }
   }
 
@@ -246,53 +358,79 @@ export async function prepareAndMigrateDatabase(params: {
     }
   }
 
-  if (pendingMigrations.length > 0 || !dbExisted) {
-    logger.info('Applying Prisma migrations', {
-      isFreshInstall: !dbExisted,
-      pendingCount: pendingMigrations.length,
-    });
-    const deployRes = await runNodeScript(
-      nodeExecPath,
-      [prismaCliPath, 'migrate', 'deploy', '--schema', schemaPath],
-      {
-        DATABASE_URL: sqliteFileUrl(databasePath),
-        PRISMA_HIDE_UPDATE_MESSAGE: '1',
-        CHECKPOINT_DISABLE: '1',
-      },
-      backendRoot,
-    );
-    if (deployRes.code !== 0) {
-      logger.error('Prisma migrate deploy failed', {
-        code: deployRes.code,
-        stderr: deployRes.stderr.slice(0, 1000),
+  try {
+    if (pendingMigrations.length > 0 || !dbExisted) {
+      logger.info('Applying Prisma migrations', {
+        isFreshInstall: !dbExisted,
+        pendingCount: pendingMigrations.length,
       });
+      const deployRes = await runNodeScript(
+        nodeExecPath,
+        [prismaCliPath, 'migrate', 'deploy', '--schema', schemaPath],
+        {
+          DATABASE_URL: sqliteFileUrl(databasePath),
+          PRISMA_HIDE_UPDATE_MESSAGE: '1',
+          CHECKPOINT_DISABLE: '1',
+        },
+        backendRoot,
+      );
+      if (deployRes.code !== 0) {
+        logger.error('Prisma migrate deploy failed', {
+          code: deployRes.code,
+          stderr: deployRes.stderr.slice(0, 1000),
+        });
+        throw new Error(
+          `Database migration failed (exit ${deployRes.code}).`,
+        );
+      }
+    }
+
+    // Post-migration integrity verification
+    const verifyScript = `
+      const { PrismaClient } = require(process.env.PRISMA_CLIENT_PATH);
+      (async () => {
+        const prisma = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL } } });
+        try {
+          const ic = await prisma.$queryRawUnsafe("PRAGMA integrity_check;");
+          const fk = await prisma.$queryRawUnsafe("PRAGMA foreign_key_check;");
+          if (!ic[0] || ic[0].integrity_check !== 'ok') throw new Error('Database integrity_check failed');
+          if (fk.length > 0) throw new Error('Database foreign_key_check failed');
+        } finally {
+          await prisma.$disconnect();
+        }
+      })().catch((e) => { console.error(e.message || String(e)); process.exit(1); });
+    `;
+    await runPrismaInspectScript({
+      nodeExecPath,
+      backendRoot,
+      databasePath,
+      script: verifyScript,
+    });
+  } catch (migrationErr) {
+    const errMessage = migrationErr instanceof Error ? migrationErr.message : String(migrationErr);
+    if (safetyBackupPath) {
+      try {
+        await rollbackDatabaseFromSafetyBackup(safetyBackupPath, databasePath, logger);
+      } catch (rollbackErr) {
+        const rollbackMessage = rollbackErr instanceof Error ? rollbackErr.message : String(rollbackErr);
+        logger.error('Automatic rollback from pre-migration safety backup failed', {
+          error: rollbackMessage,
+          safetyBackupPath,
+        });
+        throw new Error(
+          `${errMessage} Automatic rollback failed (${rollbackMessage}). Restore manually from safety backup: ${safetyBackupPath}`,
+        );
+      }
       throw new Error(
-        `Database migration failed. ${safetyBackupPath ? `A pre-migration safety backup was saved at: ${safetyBackupPath}` : ''}`,
+        `${errMessage} Database was automatically rolled back to pre-migration safety backup: ${safetyBackupPath}`,
       );
     }
+    if (!dbExisted && fs.existsSync(databasePath)) {
+      removeSqliteSidecars(databasePath);
+      fs.rmSync(databasePath, { force: true });
+    }
+    throw migrationErr;
   }
-
-  // Post-migration integrity verification
-  const verifyScript = `
-    const { PrismaClient } = require(process.env.PRISMA_CLIENT_PATH);
-    (async () => {
-      const prisma = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL } } });
-      try {
-        const ic = await prisma.$queryRawUnsafe("PRAGMA integrity_check;");
-        const fk = await prisma.$queryRawUnsafe("PRAGMA foreign_key_check;");
-        if (!ic[0] || ic[0].integrity_check !== 'ok') throw new Error('Database integrity_check failed');
-        if (fk.length > 0) throw new Error('Database foreign_key_check failed');
-      } finally {
-        await prisma.$disconnect();
-      }
-    })().catch((e) => { console.error(e.message || String(e)); process.exit(1); });
-  `;
-  await runPrismaInspectScript({
-    nodeExecPath,
-    backendRoot,
-    databasePath,
-    script: verifyScript,
-  });
 
   logger.info('Database migration and integrity verification passed', {
     isFreshInstall: !dbExisted,

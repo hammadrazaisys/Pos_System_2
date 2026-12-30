@@ -1179,6 +1179,55 @@ export class HttpErpService implements IErpService {
     return { ok: true, data: { autoBackupEnabled: result.data.autoBackupEnabled } };
   }
 
+  async validateRestoreBackup(
+    source: BackupRestoreSource,
+  ): Promise<
+    ServiceResult<{
+      valid: boolean;
+      inspection: {
+        schemaVersion: number;
+        checksumSha256: string;
+        byteSize: number;
+        businessDate: string;
+        isOwnerInitialized: boolean;
+        activeOwnerCount: number;
+        tableCount: number;
+      };
+    }>
+  > {
+    let candidate: { backupId: string } | { base64Db: string };
+    if (source.kind === 'history') {
+      candidate = { backupId: source.backupId };
+    } else {
+      try {
+        candidate = { base64Db: await blobToBase64(source.blob) };
+      } catch {
+        return {
+          ok: false,
+          error: { code: 'VALIDATION_ERROR', message: 'utilities.backupFileUnreadable' },
+        };
+      }
+    }
+    const result = await apiRequest<{
+      valid: boolean;
+      inspection: {
+        schemaVersion: number;
+        checksumSha256: string;
+        byteSize: number;
+        businessDate: string;
+        isOwnerInitialized: boolean;
+        activeOwnerCount: number;
+        tableCount: number;
+      };
+    }>('/api/backups/restore/validate', {
+      method: 'POST',
+      body: candidate,
+      timeoutMs: RESTORE_TIMEOUT_MS,
+    });
+    if (!result.ok) return failure(result);
+    return { ok: true, data: result.data };
+  }
+
   async restoreBackup(
     source: BackupRestoreSource,
     meta: CommandMeta,

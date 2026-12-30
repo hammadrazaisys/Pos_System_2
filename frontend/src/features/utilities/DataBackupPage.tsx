@@ -79,8 +79,52 @@ export function DataBackupPage() {
   const [pendingRestore, setPendingRestore] = React.useState<{
     label: string;
     source: BackupRestoreSource;
+    metaType?: string;
+    metaDay?: string;
+    metaAt?: string;
+    validating: boolean;
+    verifiedDay?: string;
+    validationError?: string;
   } | null>(null);
+  const validateSeqRef = React.useRef(0);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const openRestorePreview = React.useCallback(
+    (label: string, source: BackupRestoreSource, meta?: DemoBackupMeta) => {
+      const seq = validateSeqRef.current + 1;
+      validateSeqRef.current = seq;
+      const canValidate = typeof erpService.validateRestoreBackup === 'function';
+      setErrorMsg(null);
+      setPendingRestore({
+        label,
+        source,
+        metaType: meta?.type,
+        metaDay: meta?.day,
+        metaAt: meta?.at,
+        validating: canValidate,
+      });
+      if (!canValidate) return;
+      void erpService.validateRestoreBackup!(source).then((res) => {
+        if (validateSeqRef.current !== seq) return;
+        setPendingRestore((prev) => {
+          if (!prev) return prev;
+          if (!res.ok) {
+            return {
+              ...prev,
+              validating: false,
+              validationError: t(res.error.message, res.error.message),
+            };
+          }
+          return {
+            ...prev,
+            validating: false,
+            verifiedDay: res.data.inspection.businessDate,
+          };
+        });
+      });
+    },
+    [t],
+  );
 
   const loadData = React.useCallback(async () => {
     const [histRes, prefRes] = await Promise.all([
@@ -253,24 +297,20 @@ export function DataBackupPage() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    setErrorMsg(null);
-    setPendingRestore({ label: file.name, source: { kind: 'file', fileName: file.name, blob: file } });
+    openRestorePreview(file.name, { kind: 'file', fileName: file.name, blob: file });
   }
 
   function handleRestorePreviousSafety() {
-    const usable = history.filter((b) => b.status !== 'FAILED');
-    const target = usable.find((b) => b.type === 'Before Restore') ?? usable[0];
+    const target = history.find((b) => b.status !== 'FAILED' && b.type === 'Before Restore');
     if (!target) {
-      setErrorMsg(t('utilities.noBackupToRestore'));
+      setErrorMsg(t('utilities.noSafetyCopyToRestore'));
       return;
     }
-    setErrorMsg(null);
-    setPendingRestore({ label: target.fileName, source: { kind: 'history', backupId: target.id } });
+    openRestorePreview(target.fileName, { kind: 'history', backupId: target.id }, target);
   }
 
   function handleRestoreArchived(meta: DemoBackupMeta) {
-    setErrorMsg(null);
-    setPendingRestore({ label: meta.fileName, source: { kind: 'history', backupId: meta.id } });
+    openRestorePreview(meta.fileName, { kind: 'history', backupId: meta.id }, meta);
   }
 
   async function handleDownloadArchived(meta: DemoBackupMeta) {
@@ -320,6 +360,8 @@ export function DataBackupPage() {
   }
 
   const lastBackup = history.find((b) => b.status !== 'FAILED') ?? null;
+  const lastSafetyBackup =
+    history.find((b) => b.status !== 'FAILED' && b.type === 'Before Restore') ?? null;
 
   return (
     <div className="flex flex-col lg:h-full lg:min-h-0">
@@ -449,9 +491,10 @@ export function DataBackupPage() {
                         const picked = await desktop.openRestoreFile();
                         if (picked.canceled || !picked.base64Data || !picked.fileName) return;
                         const blob = base64ToBlob(picked.base64Data, 'application/x-sqlite3');
-                        setPendingRestore({
-                          label: picked.fileName,
-                          source: { kind: 'file', fileName: picked.fileName, blob },
+                        openRestorePreview(picked.fileName, {
+                          kind: 'file',
+                          fileName: picked.fileName,
+                          blob,
                         });
                       } catch (err) {
                         setErrorMsg(err instanceof Error ? err.message : 'Invalid backup file');
@@ -468,7 +511,7 @@ export function DataBackupPage() {
                 <Button
                   type="button"
                   size="sm"
-                  disabled={busy || !lastBackup}
+                  disabled={busy || !lastSafetyBackup}
                   onClick={() => handleRestorePreviousSafety()}
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
@@ -592,7 +635,15 @@ export function DataBackupPage() {
         </Panel>
       </div>
 
-      <Dialog open={Boolean(pendingRestore)} onOpenChange={(o) => !o && setPendingRestore(null)}>
+      <Dialog
+        open={Boolean(pendingRestore)}
+        onOpenChange={(o) => {
+          if (!o) {
+            validateSeqRef.current += 1;
+            setPendingRestore(null);
+          }
+        }}
+      >
         <DialogContent className="w-[min(480px,95vw)]">
           <DialogHeader>
             <DialogTitle>{t('utilities.restoreBackup')}</DialogTitle>
@@ -600,16 +651,59 @@ export function DataBackupPage() {
           <DialogBody className="space-y-2 text-[13px] text-ink">
             <p>{t('utilities.restoreConfirmWarning')}</p>
             {pendingRestore ? (
-              <div className="rounded bg-brand-tint px-2.5 py-1.5 font-mono text-[12px] text-ink" dir="ltr">
-                {pendingRestore.label}
+              <div className="space-y-1.5 rounded bg-brand-tint px-2.5 py-2 text-[12px] text-ink">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-muted">{t('utilities.backupDate')}:</span>
+                  <span className="font-medium" dir="ltr">
+                    {pendingRestore.verifiedDay ??
+                      pendingRestore.metaDay ??
+                      (pendingRestore.metaAt ? formatLocalDateTime(tz, new Date(pendingRestore.metaAt)) : '—')}
+                  </span>
+                </div>
+                {pendingRestore.metaType ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-muted">{t('accounts.entryType')}:</span>
+                    <Badge variant={pendingRestore.metaType === 'Before Restore' ? 'due' : 'default'}>
+                      {pendingRestore.metaType}
+                    </Badge>
+                  </div>
+                ) : null}
+                <div className="break-all font-mono text-[11.5px]" dir="ltr">
+                  {pendingRestore.label}
+                </div>
+                {pendingRestore.validating ? (
+                  <div className="flex items-center gap-1.5 pt-0.5 text-[11.5px] text-muted">
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                    <span>{t('utilities.validatingBackup')}</span>
+                  </div>
+                ) : pendingRestore.validationError ? (
+                  <div role="alert" className="pt-0.5 text-[11.5px] font-medium text-danger">
+                    {pendingRestore.validationError}
+                  </div>
+                ) : pendingRestore.verifiedDay ? (
+                  <div className="pt-0.5 text-[11.5px] font-medium text-emerald-800">
+                    {t('utilities.backupVerifiedReady')}
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </DialogBody>
           <DialogFooter>
-            <Button type="button" onClick={() => setPendingRestore(null)}>
+            <Button
+              type="button"
+              onClick={() => {
+                validateSeqRef.current += 1;
+                setPendingRestore(null);
+              }}
+            >
               {t('common.cancel')}
             </Button>
-            <Button type="button" variant="danger" disabled={busy} onClick={() => void confirmRestore()}>
+            <Button
+              type="button"
+              variant="danger"
+              disabled={busy || Boolean(pendingRestore?.validating) || Boolean(pendingRestore?.validationError)}
+              onClick={() => void confirmRestore()}
+            >
               {t('utilities.restoreBtn')}
             </Button>
           </DialogFooter>

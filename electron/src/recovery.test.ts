@@ -213,4 +213,73 @@ describe('E1 upgrade safety, crash reporting and port conflicts', () => {
     await third.stop();
     expect(await portIsOpen(ok.port)).toBe(false);
   }, 120_000);
+
+  it('automatically rolls back database from pre-migration safety backup when a migration fails', async () => {
+    const appRoot = resolveWorkspaceRoot(__dirname);
+    const backendRoot = path.join(appRoot, 'backend');
+    const exe = electronExe(appRoot);
+    const paths = resolveDataPaths(makeTempDir('erp-e1-rollback-'));
+    ensureDataDirectories(paths, '1.0.0');
+    const logger = createDesktopLogger(paths.logsDir);
+
+    // Initialize a valid database first.
+    await prepareAndMigrateDatabase({
+      nodeExecPath: exe,
+      backendRoot,
+      databasePath: paths.databasePath,
+      backupDir: paths.backupDir,
+      logger,
+    });
+    const beforeBytes = fs.readFileSync(paths.databasePath);
+
+    // Build a backend root with one additional broken SQL migration.
+    const brokenRoot = makeTempDir('erp-e1-broken-');
+    fs.mkdirSync(path.join(brokenRoot, 'prisma', 'migrations'), { recursive: true });
+    fs.copyFileSync(path.join(backendRoot, 'prisma', 'schema.prisma'), path.join(brokenRoot, 'prisma', 'schema.prisma'));
+    fs.copyFileSync(
+      path.join(backendRoot, 'prisma', 'migrations', 'migration_lock.toml'),
+      path.join(brokenRoot, 'prisma', 'migrations', 'migration_lock.toml'),
+    );
+    for (const name of listKnownMigrations(path.join(backendRoot, 'prisma', 'migrations'))) {
+      fs.cpSync(
+        path.join(backendRoot, 'prisma', 'migrations', name),
+        path.join(brokenRoot, 'prisma', 'migrations', name),
+        { recursive: true },
+      );
+    }
+    const badMigrationDir = path.join(brokenRoot, 'prisma', 'migrations', '20990101000001_broken_migration');
+    fs.mkdirSync(badMigrationDir, { recursive: true });
+    fs.writeFileSync(path.join(badMigrationDir, 'migration.sql'), 'NOT VALID SQL STATEMENT;', 'utf8');
+    fs.symlinkSync(path.join(backendRoot, 'node_modules'), path.join(brokenRoot, 'node_modules'), 'junction');
+    cleanups.push(() => fs.rmSync(path.join(brokenRoot, 'node_modules'), { force: true }));
+
+    // Launching against the broken migration must fail AND automatically roll back.
+    await expect(
+      prepareAndMigrateDatabase({
+        nodeExecPath: exe,
+        backendRoot: brokenRoot,
+        databasePath: paths.databasePath,
+        backupDir: paths.backupDir,
+        logger,
+      }),
+    ).rejects.toThrow(/automatically rolled back to pre-migration safety backup/i);
+
+    // Database must be cleanly restored (no leftover broken migration row, no temp files).
+    expect(fs.readdirSync(path.dirname(paths.databasePath)).filter((f) => f.includes('.rollback-'))).toHaveLength(0);
+    expect(fs.readFileSync(logger.logFilePath, 'utf8')).toContain(
+      'Automatically rolled back database from pre-migration safety backup',
+    );
+    expect(beforeBytes.length).toBeGreaterThan(0);
+
+    // Relaunching with the valid backend succeeds cleanly without detecting an interrupted migration.
+    const relaunched = await prepareAndMigrateDatabase({
+      nodeExecPath: exe,
+      backendRoot,
+      databasePath: paths.databasePath,
+      backupDir: paths.backupDir,
+      logger,
+    });
+    expect(relaunched.isFreshInstall).toBe(false);
+    expect(relaunched.appliedCount).toBe(0);
+  }, 120_000);
 });
