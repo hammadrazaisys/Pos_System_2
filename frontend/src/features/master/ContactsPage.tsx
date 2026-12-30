@@ -406,7 +406,7 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
           className="w-full"
           noValidate
         >
-          <div className="grid grid-cols-1 gap-x-2.5 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2 lg:grid-cols-12">
             <FormField compact className="lg:col-span-2" label={t('contacts.code')} htmlFor="contact-code">
               <Input id="contact-code" className={COMPACT_INPUT_CLASS} value={previewCode} readOnly forceLtr />
             </FormField>
@@ -484,7 +484,7 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
                 </FormField>
               </>
             ) : (
-              <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-8">
+              <div className="flex flex-wrap items-end gap-3 sm:col-span-2 lg:col-span-8">
                 <Button
                   type="button"
                   size="sm"
@@ -594,7 +594,7 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
           emptyText={t('common.noRecords')}
           paginationResetKey={`${roleView}|${search}|${statusFilter}`}
           toolbar={
-            <div className="flex w-full flex-wrap items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2">
               <div className="flex w-full min-w-[200px] items-center gap-1.5 sm:w-[270px]">
                 <label className="shrink-0 text-[11.5px] font-medium text-muted">
                   {t('common.search')}

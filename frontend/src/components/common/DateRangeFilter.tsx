@@ -44,12 +44,12 @@ export function DateRangeFilter({
       data-kb-nav="true"
       className={cn(
         'flex w-full flex-wrap',
-        compact ? 'items-center gap-x-2.5 gap-y-1.5' : 'items-end gap-4',
+        compact ? 'items-center gap-x-4 gap-y-2' : 'items-end gap-4',
       )}
     >
       {extraControls}
       {!asOfOnly ? (
-        <div className={cn(compact ? 'flex items-center gap-1.5' : 'grid min-w-[150px] gap-1.5')}>
+        <div className={cn(compact ? 'flex items-center gap-2' : 'grid min-w-[150px] gap-1.5')}>
           <Label className={labelClass}>{t('common.from')}</Label>
           <Input
             type="date"
@@ -71,7 +71,7 @@ export function DateRangeFilter({
       <div
         className={cn(
           compact
-            ? 'flex min-w-[170px] flex-1 items-center gap-1.5 sm:max-w-[260px]'
+            ? 'flex min-w-[170px] flex-1 items-center gap-2 sm:max-w-[260px]'
             : 'grid w-full min-w-[200px] gap-1.5 sm:w-[250px]',
         )}
       >

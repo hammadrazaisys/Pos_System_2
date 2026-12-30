@@ -162,7 +162,7 @@ export function BulkImportDialog({
         <DialogBody data-kb-nav="true" className="grid gap-2.5">
           <p className="text-[12px] leading-snug text-muted">{t('import.subtitle')}</p>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
             <FormField compact label={t('import.category')} htmlFor="bulk-category">
               <Select
                 id="bulk-category"

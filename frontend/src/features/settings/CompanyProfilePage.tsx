@@ -99,7 +99,7 @@ export function CompanyProfilePage() {
       <Panel compact title={t('company.panelTitle')} className="mb-0 shrink-0">
         <form onSubmit={handleSubmit(onSubmit)} noValidate>
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-4 gap-y-2 md:grid-cols-2">
               <FormField
                 compact
                 label={t('company.businessName')}

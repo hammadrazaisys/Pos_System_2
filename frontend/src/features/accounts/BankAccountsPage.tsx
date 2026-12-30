@@ -214,7 +214,7 @@ export function BankAccountsPage() {
         </Panel>
       ) : null}
 
-      <div className="mb-2 grid shrink-0 gap-2 lg:grid-cols-[1.15fr_1fr]">
+      <div className="mb-2 grid shrink-0 gap-3 lg:grid-cols-[1.15fr_1fr]">
         <Panel
           compact
           title={t('accounts.cashBankDirectory')}
@@ -269,7 +269,7 @@ export function BankAccountsPage() {
         </Panel>
 
         <Panel compact title={t('accounts.transferFunds')} className="mb-0 shrink-0">
-          <form onSubmit={handleTransfer} className="grid gap-2 sm:grid-cols-2">
+          <form onSubmit={handleTransfer} className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
             <FormField compact label={t('common.date')} htmlFor="trf-date" required>
               <Input
                 id="trf-date"

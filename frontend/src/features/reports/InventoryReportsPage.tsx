@@ -456,7 +456,7 @@ export function InventoryReportsPage({ kind }: InventoryReportsPageProps) {
       >
         <div className="shrink-0">
           {kind === 'productList' ? (
-            <div data-kb-nav="true" className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+            <div data-kb-nav="true" className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="flex items-center gap-1.5">
                 <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('products.title')}</Label>
                 <Select className={`${COMPACT_SELECT_CLASS} min-w-[160px] max-w-[230px]`} value={productFilter} onChange={(e) => setProductFilter(e.target.value)}>

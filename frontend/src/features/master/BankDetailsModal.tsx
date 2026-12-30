@@ -193,7 +193,7 @@ export function BankDetailsModal({
               {t('contacts.noBankDetails')}
             </div>
           ) : (
-            <div className="grid gap-2 sm:grid-cols-2" data-testid="bank-details-fields">
+            <div className="grid gap-x-4 gap-y-2.5 sm:grid-cols-2" data-testid="bank-details-fields">
               {fields.map((field) => (
                 <div
                   key={field.key}

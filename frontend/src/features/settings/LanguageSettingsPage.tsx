@@ -77,10 +77,10 @@ export function LanguageSettingsPage() {
     <div className="flex flex-col lg:h-full lg:min-h-0">
       <PageHeader compact title={t('settings.title')} subtitle={t('settings.subtitle')} />
 
-      <div className="grid gap-2 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid gap-3 lg:grid-cols-[1.4fr_1fr]">
         <Panel compact title={t('settings.panelTitle')} className="mb-0 shrink-0">
           <form onSubmit={handleSubmit(onSubmit)} noValidate>
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-4 gap-y-2 md:grid-cols-2">
               <FormField
                 compact
                 label={t('settings.language')}

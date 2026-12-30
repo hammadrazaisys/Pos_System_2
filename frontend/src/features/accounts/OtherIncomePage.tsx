@@ -133,7 +133,7 @@ export function OtherIncomePage() {
       <PageHeader compact title={t('routes.otherIncome')} subtitle={t('routeSummaries.otherIncome')} />
 
       <Panel compact title={t('routes.otherIncome')} className="shrink-0">
-        <form onSubmit={handleSubmit} className="grid gap-2 md:grid-cols-2 lg:grid-cols-12">
+        <form onSubmit={handleSubmit} className="grid gap-x-4 gap-y-2 md:grid-cols-2 lg:grid-cols-12">
           <FormField compact label={t('common.date')} htmlFor="inc-date" required className="lg:col-span-2">
             <Input
               id="inc-date"

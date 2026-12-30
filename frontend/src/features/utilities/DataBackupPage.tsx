@@ -325,11 +325,11 @@ export function DataBackupPage() {
     <div className="flex flex-col lg:h-full lg:min-h-0">
       <PageHeader compact title={t('routes.backup')} subtitle={t('routeSummaries.backup')} />
 
-      <div className="grid min-h-0 flex-1 gap-2 lg:grid-cols-[1fr_1.15fr]">
+      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[1fr_1.15fr]">
         <div className="flex min-h-0 flex-col gap-2">
           <Panel compact title={t('utilities.databaseBackupRestore')} className="mb-0 shrink-0">
             <div className="space-y-2.5">
-              <div className="grid gap-2 rounded-[6px] border border-line bg-brand-tint p-2.5 text-[12px] md:grid-cols-2">
+              <div className="grid gap-3 rounded-[6px] border border-line bg-brand-tint p-2.5 text-[12px] md:grid-cols-2">
                 <div>
                   <div className="text-[10.5px] text-muted">{t('utilities.liveStorageDemo')}</div>
                   <div className="font-semibold text-navy">

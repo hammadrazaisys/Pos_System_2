@@ -371,7 +371,7 @@ export function OpeningBalancesPage({ mode }: OpeningBalancesPageProps) {
       <Panel compact title={t(TITLE_KEY[mode])} className="shrink-0">
         <form onSubmit={handleSubmit} className="space-y-2">
           {mode === 'customer' || mode === 'supplier' || mode === 'party' ? (
-            <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-12">
+            <div className="grid gap-x-4 gap-y-2 md:grid-cols-2 lg:grid-cols-12">
               <FormField compact label={contactFieldLabel} required className="lg:col-span-4">
                 <SearchCombobox
                   className={COMPACT_INPUT_CLASS}
@@ -474,7 +474,7 @@ export function OpeningBalancesPage({ mode }: OpeningBalancesPageProps) {
           ) : null}
 
           {mode === 'stock' ? (
-            <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-12">
+            <div className="grid gap-x-4 gap-y-2 md:grid-cols-2 lg:grid-cols-12">
               <FormField compact label={t('stockEvents.product')} required className="lg:col-span-4">
                 <SearchCombobox
                   className={COMPACT_INPUT_CLASS}
@@ -569,7 +569,7 @@ export function OpeningBalancesPage({ mode }: OpeningBalancesPageProps) {
           ) : null}
 
           {mode === 'cash' ? (
-            <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-12">
+            <div className="grid gap-x-4 gap-y-2 md:grid-cols-2 lg:grid-cols-12">
               <FormField compact label={t('opening.account')} required className="lg:col-span-4">
                 <SearchCombobox
                   className={COMPACT_INPUT_CLASS}

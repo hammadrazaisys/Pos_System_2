@@ -277,7 +277,7 @@ export function LedgerPaymentModal({
           </DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-x-4 gap-y-2.5 sm:grid-cols-2">
             <FormField compact label={t('payments.typeCol')}>
               <Select className={COMPACT_SELECT_CLASS} value={txType} onChange={(e) => setTxType(e.target.value as TxTypeOption)}>
                 {txOptions.map((opt) => (

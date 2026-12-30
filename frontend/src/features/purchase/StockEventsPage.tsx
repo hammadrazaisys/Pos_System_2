@@ -227,7 +227,7 @@ export function StockEventsPage() {
 
       <Panel compact title={t('stockEvents.title')} className="shrink-0">
         <form onSubmit={handleSubmit} className="space-y-2">
-          <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-12">
+          <div className="grid gap-x-4 gap-y-2 md:grid-cols-2 lg:grid-cols-12">
             <FormField compact label={t('stockEvents.product')} required className="lg:col-span-4">
               <SearchCombobox
                 className={COMPACT_INPUT_CLASS}

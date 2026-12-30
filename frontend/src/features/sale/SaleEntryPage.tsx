@@ -885,7 +885,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
 
       <form onSubmit={handleSave} className="flex flex-col lg:min-h-0 lg:flex-1">
         <Panel compact className="shrink-0">
-          <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-12">
+          <div className="grid gap-x-4 gap-y-2 md:grid-cols-2 lg:grid-cols-12">
             <FormField
               compact
               label={t('sale.customer')}
@@ -922,7 +922,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                   </Button>
                 </div>
               ) : (
-                <div className="grid gap-1.5 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <Input
                     type="text"
                     className={COMPACT_INPUT_CLASS}
@@ -964,7 +964,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
               />
             </FormField>
 
-            <FormField compact label={t('app.businessDate')} className="lg:col-span-2">
+            <FormField compact label={t('app.businessDate')} className="lg:col-span-3">
               <Input
                 type="text"
                 readOnly
@@ -974,7 +974,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
               />
             </FormField>
 
-            <FormField compact label={t('sale.priceType')} className="lg:col-span-3">
+            <FormField compact label={t('sale.priceType')} className="lg:col-span-2">
               <Select
                 className={COMPACT_SELECT_CLASS}
                 value={saleType}
@@ -1098,9 +1098,9 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
         </Panel>
 
         <Panel compact className="mb-0 shrink-0">
-          <div className="grid gap-2.5 lg:grid-cols-12">
-            <div className="flex flex-wrap content-start items-center gap-x-2.5 gap-y-1.5 lg:col-span-7">
-              <FormField compact label={t('purchase.billDiscountPct')} className="w-[140px]">
+          <div className="grid gap-3 lg:grid-cols-12">
+            <div className="flex flex-wrap content-start items-center gap-x-4 gap-y-2 lg:col-span-7">
+              <FormField compact label={t('purchase.billDiscountPct')} className="w-[148px] shrink-0">
                 <Input
                   type="number"
                   dir="ltr"
@@ -1113,7 +1113,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                 />
               </FormField>
 
-              <FormField compact label="Charges (Receivable)" className="w-[155px]">
+              <FormField compact label="Charges (Receivable)" className="w-[160px] shrink-0">
                 <Input
                   type="number"
                   dir="ltr"
@@ -1125,7 +1125,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                 />
               </FormField>
 
-              <FormField compact label={t('purchase.chargesReason', 'Charges Reason')} className="min-w-[165px] flex-1">
+              <FormField compact label={t('purchase.chargesReason', 'Charges Reason')} className="min-w-[190px] flex-1">
                 <Input
                   type="text"
                   list="sale-charges-reasons"
@@ -1144,7 +1144,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                 </datalist>
               </FormField>
 
-              <FormField compact label={t('purchase.paymentAccount')} className="min-w-[185px]">
+              <FormField compact label={t('purchase.paymentAccount')} className="min-w-[215px] flex-1">
                 <Select
                   className={COMPACT_SELECT_CLASS}
                   value={paymentAccountCode}
@@ -1158,14 +1158,19 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                 </Select>
               </FormField>
 
-              <FormField compact label={t('sale.tenderAmount')} className="min-w-[300px] flex-1">
-                <div className="flex items-center gap-1.5">
+              <FormField
+                compact
+                label={t('sale.tenderAmount')}
+                labelClassName="max-w-[115px]"
+                className={mode === 'cash' && !editingDoc ? 'min-w-[340px] flex-1' : 'min-w-[220px] flex-1'}
+              >
+                <div className="flex min-w-0 items-center gap-2">
                   <Input
                     type="number"
                     dir="ltr"
                     min="0"
                     step="0.01"
-                    className={`${COMPACT_INPUT_CLASS} min-w-[88px] flex-1`}
+                    className={`${COMPACT_INPUT_CLASS} min-w-[92px] flex-1`}
                     disabled={Boolean(editingDoc)}
                     value={tenderAmount}
                     onChange={(e) => {
@@ -1177,6 +1182,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                     <Button
                       type="button"
                       size="sm"
+                      className="shrink-0"
                       onClick={() => {
                         setTenderTouched(false);
                         setTenderAmount(fromMinorUnits(billTotals.invoiceTotalPaisa).toFixed(2));
@@ -1189,7 +1195,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
               </FormField>
 
               {mode === 'cash' && !contactId && !inlineMode ? (
-                <FormField compact label={t('sale.printName')} className="min-w-[175px] flex-1">
+                <FormField compact label={t('sale.printName')} className="min-w-[205px] flex-1">
                   <Input
                     type="text"
                     className={COMPACT_INPUT_CLASS}
@@ -1203,7 +1209,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
               <FormField
                 compact
                 label={t('purchase.billNote')}
-                className="min-w-[155px] flex-1"
+                className="min-w-[180px] flex-1"
               >
                 <Input
                   type="text"
@@ -1216,7 +1222,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
 
               {editingDoc ? (
                 <>
-                  <FormField compact label={t('purchase.date')} required className="w-[185px]">
+                  <FormField compact label={t('purchase.date')} required className="w-[195px] shrink-0">
                     <Input
                       type="date"
                       max={businessDate}
@@ -1229,7 +1235,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                     compact
                     label={t('trade.editReason', 'Edit Reason')}
                     required
-                    className="min-w-[240px] flex-1"
+                    className="min-w-[250px] flex-1"
                   >
                     <Input
                       type="text"

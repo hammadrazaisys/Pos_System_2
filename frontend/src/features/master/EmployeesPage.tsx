@@ -272,14 +272,14 @@ export function EmployeesPage() {
           noValidate
         >
           <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_152px]">
-            <div className="grid grid-cols-1 gap-x-2.5 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-12">
-              <FormField compact className="lg:col-span-2" label={t('master.codeAuto')} htmlFor="emp-code">
+            <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-2 lg:grid-cols-12">
+              <FormField compact className="lg:col-span-3" label={t('master.codeAuto')} htmlFor="emp-code">
                 <Input id="emp-code" className={COMPACT_INPUT_CLASS} value={previewCode} readOnly forceLtr />
               </FormField>
 
               <FormField
                 compact
-                className="lg:col-span-4"
+                className="lg:col-span-3"
                 label={t('employees.name')}
                 htmlFor="emp-name"
                 required
@@ -419,7 +419,7 @@ export function EmployeesPage() {
           emptyText={t('common.noRecords')}
           paginationResetKey={`${search}|${statusFilter}`}
           toolbar={
-            <div className="flex w-full flex-wrap items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2">
               <div className="flex w-full min-w-[200px] items-center gap-1.5 sm:w-[270px]">
                 <label className="shrink-0 text-[11.5px] font-medium text-muted">
                   {t('common.search')}

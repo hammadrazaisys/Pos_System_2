@@ -225,7 +225,7 @@ export function InvoicePrintPage() {
         className="mb-0 flex min-h-0 flex-1 flex-col"
         bodyClassName="flex min-h-0 flex-1 flex-col gap-2 p-2.5"
       >
-        <div data-kb-nav="true" className="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+        <div data-kb-nav="true" className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
           <FormField compact label={t('reports.invoiceType')} htmlFor="ip-kind" className="w-[205px]">
             <Select
               id="ip-kind"

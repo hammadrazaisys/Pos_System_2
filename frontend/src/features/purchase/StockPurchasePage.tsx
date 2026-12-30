@@ -775,7 +775,7 @@ export function StockPurchasePage() {
 
       <form noValidate onSubmit={handleSave} className="flex flex-col lg:min-h-0 lg:flex-1">
         <Panel compact className="shrink-0">
-          <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-12">
+          <div className="grid gap-x-4 gap-y-2 md:grid-cols-2 lg:grid-cols-12">
             <FormField
               compact
               label={t('purchase.supplier')}

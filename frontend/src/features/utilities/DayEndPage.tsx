@@ -197,7 +197,7 @@ export function DayEndPage() {
           <div className="py-6 text-center text-[12.5px] text-muted">{t('common.loading')}</div>
         ) : (
           <div className="space-y-2">
-            <div className="grid gap-2 sm:grid-cols-12">
+            <div className="grid gap-3 sm:grid-cols-12">
               <div className="grid gap-2 rounded-[6px] border border-line bg-brand-tint px-3 py-1.5 text-[12px] sm:col-span-7 sm:grid-cols-3">
                 <div>
                   <div className="text-[10.5px] text-muted">{t('app.businessDate')}</div>
@@ -283,7 +283,7 @@ export function DayEndPage() {
 
             <div
               data-kb-nav="true"
-              className="grid items-end gap-2 rounded-[6px] border border-line bg-brand-tint p-2.5 text-[12px] sm:grid-cols-12"
+              className="grid items-end gap-x-4 gap-y-2 rounded-[6px] border border-line bg-brand-tint p-2.5 text-[12px] sm:grid-cols-12"
             >
               <div className="sm:col-span-2">
                 <div className="text-[10.5px] text-muted">{t('utilities.expectedClosingCash')}</div>

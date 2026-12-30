@@ -791,7 +791,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
       >
         <div className="shrink-0">
           {kind === 'profit' ? (
-            <div data-kb-nav="true" className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+            <div data-kb-nav="true" className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="flex items-center gap-1.5">
                 <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('common.from')}</Label>
                 <Input type="date" className={`${COMPACT_INPUT_CLASS} w-[126px]`} value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -832,7 +832,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
               </div>
             </div>
           ) : kind === 'customerList' ? (
-            <div data-kb-nav="true" className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+            <div data-kb-nav="true" className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="flex items-center gap-1.5">
                 <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('sale.customer')}</Label>
                 <Select className={`${COMPACT_SELECT_CLASS} min-w-[160px] max-w-[230px]`} value={contactFilter} onChange={(e) => setContactFilter(e.target.value)}>

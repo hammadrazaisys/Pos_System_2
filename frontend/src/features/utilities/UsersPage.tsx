@@ -146,14 +146,14 @@ export function UsersPage() {
     <div className="flex flex-col lg:h-full lg:min-h-0">
       <PageHeader compact title={t('routes.users')} subtitle={t('utilities.usersSubtitle')} />
 
-      <div className="mb-2 grid shrink-0 gap-2 lg:grid-cols-[1fr_1.65fr]">
+      <div className="mb-2 grid shrink-0 gap-3 lg:grid-cols-[1fr_1.65fr]">
         <Panel compact title={t('utilities.changeMyPassword')} className="mb-0 shrink-0">
           <form onSubmit={handleChangeOwnPassword} className="space-y-2">
             <div className="rounded-[5px] border border-brand-border bg-brand-tint px-2.5 py-1.5 text-[11px] leading-snug text-table-head-text">
               {t('utilities.changeOwnPasswordBanner')}
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
               <FormField compact label={t('utilities.currentPassword')} htmlFor="own-cur-pass" required className="sm:col-span-2 lg:col-span-1 xl:col-span-2">
                 <Input
                   id="own-cur-pass"
@@ -213,7 +213,7 @@ export function UsersPage() {
               {t('utilities.demoUsersBanner')}
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3">
+            <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2 md:grid-cols-3">
               <FormField compact label={t('utilities.userDisplayName')} htmlFor="usr-name" required>
                 <Input
                   id="usr-name"

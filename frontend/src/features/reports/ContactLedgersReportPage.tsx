@@ -618,7 +618,7 @@ export function ContactLedgersReportPage({ role }: ContactLedgersReportPageProps
       target.doc,
       settings,
       contactObj,
-      'A5',
+      '80mm',
       isUrdu ? 'ur' : 'en',
       { accounts, returnEvent },
     );
@@ -630,7 +630,7 @@ export function ContactLedgersReportPage({ role }: ContactLedgersReportPageProps
       filterSummary: payload.format,
       contentHtml,
       isRtl: isUrdu,
-      paperSize: 'A5',
+      paperSize: '80mm',
       rawDocument: true,
     });
   }

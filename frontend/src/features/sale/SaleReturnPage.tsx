@@ -585,7 +585,7 @@ export function SaleReturnPage({ mode }: SaleReturnPageProps) {
         bodyClassName={cn(selectedDoc ? 'flex min-h-0 flex-1 flex-col p-2.5' : 'p-2.5')}
       >
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-2">
-          <div className="grid shrink-0 gap-2 md:grid-cols-2 lg:grid-cols-12">
+          <div className="grid shrink-0 gap-x-4 gap-y-2 md:grid-cols-2 lg:grid-cols-12">
             <FormField
               compact
               label={t('saleReturn.selectInvoice')}
@@ -663,9 +663,9 @@ export function SaleReturnPage({ mode }: SaleReturnPageProps) {
                 tableMinWidthClass="min-w-[780px]"
               />
 
-              <div className="grid shrink-0 gap-2 lg:grid-cols-12">
+              <div className="grid shrink-0 gap-3 lg:grid-cols-12">
                 <div className="space-y-1.5 lg:col-span-8">
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
                     <FormField compact label={t('saleReturn.dispositionLabel')}>
                       <Select
                         className={COMPACT_SELECT_CLASS}
@@ -694,7 +694,7 @@ export function SaleReturnPage({ mode }: SaleReturnPageProps) {
                   </div>
 
                   {excessCreditPaisa > 0 ? (
-                    <div className="grid gap-2 rounded-[6px] border border-[#dce6f2] bg-[#f4f8fc] p-2 sm:grid-cols-2">
+                    <div className="grid gap-x-4 gap-y-2 rounded-[6px] border border-[#dce6f2] bg-[#f4f8fc] p-2.5 sm:grid-cols-2">
                       <FormField compact label={t('saleReturn.refundModeLabel')}>
                         <Select
                           className={COMPACT_SELECT_CLASS}
@@ -806,7 +806,7 @@ export function SaleReturnPage({ mode }: SaleReturnPageProps) {
             <DialogTitle>{t('saleReturn.browseInvoices')}</DialogTitle>
           </DialogHeader>
           <DialogBody className="space-y-3">
-            <div className="grid gap-2 sm:grid-cols-4">
+            <div className="grid gap-x-3 gap-y-2 sm:grid-cols-4">
               <Input
                 type="text"
                 className={cn(COMPACT_INPUT_CLASS, 'sm:col-span-2')}

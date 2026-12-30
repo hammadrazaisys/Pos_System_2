@@ -34,7 +34,7 @@ export function FormField({
   return (
     <div className={cn('min-w-0', compact ? 'flex flex-col gap-0.5' : 'grid gap-1.5', className)}>
       {isInline ? (
-        <div className="flex min-w-0 items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-2">
           <Label
             htmlFor={htmlFor}
             required={required}
