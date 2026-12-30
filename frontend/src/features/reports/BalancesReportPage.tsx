@@ -16,8 +16,10 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { Panel } from '@/components/common/Panel';
 import { DateRangeFilter } from '@/components/common/DateRangeFilter';
 import { ReportExportBar } from '@/components/common/ReportExportBar';
+import { PaginationBar, useClientPagination } from '@/components/common/PaginationBar';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
+import { COMPACT_SELECT_CLASS } from '@/hooks/useKeyboardFormNav';
 
 export interface BalancesReportPageProps {
   kind: 'customer' | 'supplier' | 'party';
@@ -118,6 +120,8 @@ export function BalancesReportPage({ kind }: BalancesReportPageProps) {
     [rows],
   );
 
+  const pagination = useClientPagination(rows, `${kind}|${asOfDate}|${search}|${contactId}`);
+
   const routeKey =
     kind === 'customer'
       ? 'customerBalances24'
@@ -168,8 +172,9 @@ export function BalancesReportPage({ kind }: BalancesReportPageProps) {
   }
 
   return (
-    <div>
+    <div className="flex flex-col lg:h-full lg:min-h-0">
       <PageHeader
+        compact
         title={title}
         subtitle={
           kind === 'party' ? t('reports.partyBalancesSubtitle') : t('reports.sideBalancesSubtitle')
@@ -177,9 +182,16 @@ export function BalancesReportPage({ kind }: BalancesReportPageProps) {
         actions={<ReportExportBar buildPayload={buildExportPayload} />}
       />
 
-      <Panel title={title}>
-        <div className="space-y-4">
+      <Panel
+        compact
+        title={title}
+        actions={<span className="num text-[11px] font-medium text-muted">{rows.length}</span>}
+        className="mb-0 flex min-h-0 flex-1 flex-col"
+        bodyClassName="flex min-h-0 flex-1 flex-col gap-2 p-2.5"
+      >
+        <div className="shrink-0">
           <DateRangeFilter
+            compact
             from={asOfDate}
             to={asOfDate}
             search={search}
@@ -194,9 +206,13 @@ export function BalancesReportPage({ kind }: BalancesReportPageProps) {
               setContactId('');
             }}
             extraControls={
-              <div className="grid min-w-[200px] gap-1.5">
-                <Label>{t('common.contact')}</Label>
-                <Select value={contactId} onChange={(e) => setContactId(e.target.value)}>
+              <div className="flex items-center gap-1.5">
+                <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('common.contact')}</Label>
+                <Select
+                  className={`${COMPACT_SELECT_CLASS} min-w-[160px] max-w-[230px]`}
+                  value={contactId}
+                  onChange={(e) => setContactId(e.target.value)}
+                >
                   <option value="">{t('reports.allRecords')}</option>
                   {eligibleContacts.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -207,12 +223,13 @@ export function BalancesReportPage({ kind }: BalancesReportPageProps) {
               </div>
             }
           />
+        </div>
 
-          {loading ? (
-            <div className="py-10 text-center text-[13px] text-muted">{t('common.loading')}</div>
-          ) : (
-            <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
-              <table className="w-full border-collapse text-[12.5px]">
+        {loading ? (
+          <div className="py-10 text-center text-[13px] text-muted">{t('common.loading')}</div>
+        ) : (
+          <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
+            <table className="w-full border-collapse text-[12px]">
                 <thead>
                   <tr className="bg-table-head text-table-head-text">
                     <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('reports.nameBusiness')}</th>
@@ -231,7 +248,7 @@ export function BalancesReportPage({ kind }: BalancesReportPageProps) {
                       </td>
                     </tr>
                   ) : (
-                    rows.map((r) => {
+                    pagination.pageRows.map((r) => {
                       const posParts = getPositionParts(r.netPositionPaisa, posLabels);
                       return (
                         <tr
@@ -291,10 +308,17 @@ export function BalancesReportPage({ kind }: BalancesReportPageProps) {
                     );
                   })()}
                 </tfoot>
-              </table>
-            </div>
-          )}
+          </table>
         </div>
+        )}
+        {!loading ? (
+          <PaginationBar
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            totalCount={rows.length}
+            onPageChange={pagination.setPage}
+          />
+        ) : null}
       </Panel>
     </div>
   );

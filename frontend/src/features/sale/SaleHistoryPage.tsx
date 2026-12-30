@@ -23,6 +23,7 @@ import { Select } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { TradeDocumentModal } from '@/features/trade/TradeDocumentModal';
 import { RevisionHistoryModal } from '@/features/trade/RevisionHistoryModal';
+import { COMPACT_SELECT_CLASS } from '@/hooks/useKeyboardFormNav';
 
 type InvoiceStatusFilter = 'all' | 'paid' | 'partial' | 'credit' | 'returned';
 
@@ -259,30 +260,46 @@ export function SaleHistoryPage() {
   ];
 
   return (
-    <div>
+    <div className="flex flex-col lg:h-full lg:min-h-0">
       <PageHeader
+        compact
         title={t('sale.historyTitle')}
         subtitle={t('sale.subtitle')}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="primary" onClick={() => navigate('/sale/cash')}>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button type="button" size="sm" variant="primary" onClick={() => navigate('/sale/cash')}>
               {t('sale.newCashSale')}
             </Button>
-            <Button type="button" onClick={() => navigate('/sale/credit')}>
+            <Button type="button" size="sm" onClick={() => navigate('/sale/credit')}>
               {t('sale.newCreditSale')}
             </Button>
           </div>
         }
       />
 
-      <Panel title={t('sale.historyRegister')}>
+      <Panel
+        compact
+        title={t('sale.historyRegister')}
+        actions={
+          <span className="num text-[11px] font-medium text-muted">
+            {filteredDocs.length}
+          </span>
+        }
+        className="mb-0 flex min-h-0 flex-1 flex-col"
+        bodyClassName="flex min-h-0 flex-1 flex-col p-2.5"
+      >
         <DataTable
+          compact
+          stickyHeader
+          fillHeight
           columns={columns}
           rows={filteredDocs}
           getRowKey={(d) => d.id}
           emptyText={t('common.noRecords')}
+          paginationResetKey={`${from}|${to}|${search}|${statusFilter}|${typeFilter}`}
           toolbar={
             <DateRangeFilter
+              compact
               from={from}
               to={to}
               search={search}
@@ -302,9 +319,10 @@ export function SaleHistoryPage() {
               }}
               extraControls={
                 <>
-                  <div className="grid min-w-[130px] gap-1">
-                    <Label>{t('sale.priceType')}</Label>
+                  <div className="flex items-center gap-1.5">
+                    <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('sale.priceType')}</Label>
                     <Select
+                      className={`${COMPACT_SELECT_CLASS} w-[118px]`}
                       value={typeFilter}
                       onChange={(e) =>
                         setTypeFilter(e.target.value as 'all' | 'Retail' | 'Wholesale')
@@ -315,9 +333,10 @@ export function SaleHistoryPage() {
                       <option value="Wholesale">{t('sale.wholesale')}</option>
                     </Select>
                   </div>
-                  <div className="grid min-w-[130px] gap-1">
-                    <Label>{t('purchase.status')}</Label>
+                  <div className="flex items-center gap-1.5">
+                    <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('purchase.status')}</Label>
                     <Select
+                      className={`${COMPACT_SELECT_CLASS} w-[118px]`}
                       value={statusFilter}
                       onChange={(e) => setStatusFilter(e.target.value as InvoiceStatusFilter)}
                     >

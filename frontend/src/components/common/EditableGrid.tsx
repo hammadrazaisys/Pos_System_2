@@ -23,6 +23,8 @@ export interface EditableGridProps<T> {
   minHeightClass?: string;
   tableMinWidthClass?: string;
   className?: string;
+  compact?: boolean;
+  fillHeight?: boolean;
 }
 
 /**
@@ -37,15 +39,31 @@ export function EditableGrid<T>({
   onRemoveRow,
   addRowLabel = '+ Add row',
   removeRowLabel = 'Remove row',
-  minHeightClass = 'min-h-[220px] max-h-[48vh]',
+  minHeightClass,
   tableMinWidthClass = 'min-w-[650px]',
   className,
+  compact = false,
+  fillHeight = false,
 }: EditableGridProps<T>) {
   const showFooter = columns.some((c) => c.footer !== undefined);
+  const resolvedMinHeightClass =
+    minHeightClass ?? (fillHeight ? 'min-h-[120px] flex-1' : 'min-h-[220px] max-h-[48vh]');
 
   return (
-    <div className={cn('erp-grid-compact overflow-hidden rounded-[6px] border border-line bg-surface', className)}>
-      <div className={cn('thin-scroll overflow-auto', minHeightClass)}>
+    <div
+      className={cn(
+        'erp-grid-compact overflow-hidden rounded-[6px] border border-line bg-surface',
+        fillHeight && 'flex min-h-0 flex-1 flex-col',
+        className,
+      )}
+    >
+      <div
+        className={cn(
+          'thin-scroll overflow-auto',
+          fillHeight && 'flex-1',
+          resolvedMinHeightClass,
+        )}
+      >
         <table className={cn('w-full table-fixed border-collapse', tableMinWidthClass)}>
           <thead>
             <tr>
@@ -54,7 +72,8 @@ export function EditableGrid<T>({
                   key={col.key}
                   style={col.width ? { width: col.width } : undefined}
                   className={cn(
-                    'sticky top-0 z-10 border-b border-line border-e border-e-line-soft bg-table-head px-2 py-2 text-[12px] font-semibold text-table-head-text last:border-e-0',
+                    'sticky top-0 z-10 border-b border-line border-e border-e-line-soft bg-table-head font-semibold text-table-head-text last:border-e-0',
+                    compact ? 'px-1.5 py-1.5 text-[11.5px]' : 'px-2 py-2 text-[12px]',
                     col.align === 'end' ? 'text-end' : 'text-start',
                   )}
                 >
@@ -62,7 +81,12 @@ export function EditableGrid<T>({
                 </th>
               ))}
               {onRemoveRow ? (
-                <th className="sticky top-0 z-10 w-[44px] border-b border-line bg-table-head px-1.5 py-2 text-center text-[12px] font-semibold text-table-head-text" />
+                <th
+                  className={cn(
+                    'sticky top-0 z-10 w-[40px] border-b border-line bg-table-head px-1 text-center font-semibold text-table-head-text',
+                    compact ? 'py-1.5 text-[11.5px]' : 'py-2 text-[12px]',
+                  )}
+                />
               ) : null}
             </tr>
           </thead>
@@ -76,7 +100,10 @@ export function EditableGrid<T>({
                   <td
                     key={col.key}
                     className={cn(
-                      'border-e border-e-line-soft px-2 py-1.5 align-middle text-[12px] last:border-e-0',
+                      'border-e border-e-line-soft align-middle text-[12px] last:border-e-0',
+                      compact
+                        ? 'px-1.5 py-1 [&_button[role="combobox"]]:!h-7 [&_button[role="combobox"]]:!min-h-[28px] [&_button[role="combobox"]]:px-1.5 [&_button[role="combobox"]]:py-0.5 [&_button[role="combobox"]]:text-[12px] [&_input]:!h-7 [&_input]:!min-h-[28px] [&_input]:px-1.5 [&_input]:py-0.5 [&_input]:text-[12px] [&_select]:!h-7 [&_select]:!min-h-[28px] [&_select]:px-1 [&_select]:py-0.5 [&_select]:text-[11.5px]'
+                        : 'px-2 py-1.5',
                       col.align === 'end' ? 'num text-end' : 'text-start',
                     )}
                   >
@@ -84,14 +111,14 @@ export function EditableGrid<T>({
                   </td>
                 ))}
                 {onRemoveRow ? (
-                  <td className="px-1.5 py-1.5 text-center align-middle">
+                  <td className={cn('px-1 text-center align-middle', compact ? 'py-1' : 'py-1.5')}>
                     <Button
                       type="button"
                       variant="danger"
                       size="sm"
                       aria-label={removeRowLabel}
                       onClick={() => onRemoveRow(idx)}
-                      className="h-7 w-7 px-0"
+                      className={cn('px-0', compact ? '!h-7 !min-h-[28px] w-7' : 'h-7 w-7')}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -107,21 +134,34 @@ export function EditableGrid<T>({
                   <td
                     key={col.key}
                     className={cn(
-                      'px-2 py-2 text-[12.5px] font-semibold text-ink',
+                      'font-semibold text-ink',
+                      compact ? 'px-1.5 py-1.5 text-[12px]' : 'px-2 py-2 text-[12.5px]',
+                      fillHeight && 'sticky bottom-0 z-10 border-t border-line bg-row-total',
                       col.align === 'end' ? 'num text-end' : 'text-start',
                     )}
                   >
                     {col.footer ?? ''}
                   </td>
                 ))}
-                {onRemoveRow ? <td /> : null}
+                {onRemoveRow ? (
+                  <td
+                    className={cn(
+                      fillHeight && 'sticky bottom-0 z-10 border-t border-line bg-row-total',
+                    )}
+                  />
+                ) : null}
               </tr>
             </tfoot>
           ) : null}
         </table>
       </div>
       {onAddRow ? (
-        <div className="border-t border-line bg-brand-tint px-2.5 py-2">
+        <div
+          className={cn(
+            'shrink-0 border-t border-line bg-brand-tint',
+            compact ? 'px-2 py-1' : 'px-2.5 py-2',
+          )}
+        >
           <Button type="button" variant="default" size="sm" onClick={onAddRow}>
             <Plus className="h-3.5 w-3.5" />
             <span>{addRowLabel.replace(/^\+\s*/, '')}</span>

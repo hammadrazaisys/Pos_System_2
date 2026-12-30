@@ -15,6 +15,11 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { Panel } from '@/components/common/Panel';
 import { DateRangeFilter } from '@/components/common/DateRangeFilter';
 import { ReportExportBar } from '@/components/common/ReportExportBar';
+import {
+  DEFAULT_PAGE_SIZE,
+  PaginationBar,
+  usePaginationState,
+} from '@/components/common/PaginationBar';
 import { Select } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
@@ -27,6 +32,7 @@ export function DailyTransactionsPage() {
 
   const [accounts, setAccounts] = React.useState<AccountWithBalance[]>([]);
   const [reportRows, setReportRows] = React.useState<JournalEntry[]>([]);
+  const [totalCount, setTotalCount] = React.useState(0);
   const [totalDebitPaisa, setTotalDebitPaisa] = React.useState(0);
   const [totalCreditPaisa, setTotalCreditPaisa] = React.useState(0);
   const [contacts, setContacts] = React.useState<Contact[]>([]);
@@ -55,10 +61,16 @@ export function DailyTransactionsPage() {
   }, []);
 
   const invalidDateRange = Boolean(from && to && from > to);
+  const pagination = usePaginationState(
+    totalCount,
+    `${from}|${to}|${typeFilter}|${search}`,
+    DEFAULT_PAGE_SIZE,
+  );
 
   React.useEffect(() => {
     if (invalidDateRange) {
       setReportRows([]);
+      setTotalCount(0);
       setTotalDebitPaisa(0);
       setTotalCreditPaisa(0);
       setLoading(false);
@@ -72,13 +84,14 @@ export function DailyTransactionsPage() {
         toDate: to || undefined,
         entryType: typeFilter || undefined,
         search: search.trim() || undefined,
-        page: 1,
-        pageSize: 200,
+        page: pagination.page,
+        pageSize: DEFAULT_PAGE_SIZE,
       })
       .then((res) => {
         if (!active) return;
         if (res.ok) {
           setReportRows(res.data.rows);
+          setTotalCount(res.data.totalCount);
           setTotalDebitPaisa(res.data.totalDebitPaisa);
           setTotalCreditPaisa(res.data.totalCreditPaisa);
         }
@@ -89,7 +102,7 @@ export function DailyTransactionsPage() {
     return () => {
       active = false;
     };
-  }, [from, to, typeFilter, search, invalidDateRange]);
+  }, [from, to, typeFilter, search, invalidDateRange, pagination.page]);
 
   const contactNameById = React.useMemo(() => {
     const map = new Map<string, string>();
@@ -113,7 +126,38 @@ export function DailyTransactionsPage() {
     [totalDebitPaisa, totalCreditPaisa],
   );
 
-  function buildExportPayload() {
+  async function buildExportPayload() {
+    let exportEntries: JournalEntry[] = reportRows;
+    let exportDr = totals.debitPaisa;
+    let exportCr = totals.creditPaisa;
+    if (totalCount > reportRows.length) {
+      const collected: JournalEntry[] = [];
+      let p = 1;
+      let expected = totalCount;
+      while (collected.length < expected) {
+        const res = await erpService.getDailyTransactionsReport({
+          fromDate: from || undefined,
+          toDate: to || undefined,
+          entryType: typeFilter || undefined,
+          search: search.trim() || undefined,
+          page: p,
+          pageSize: 200,
+        });
+        if (!res.ok || res.data.rows.length === 0) break;
+        collected.push(...res.data.rows);
+        expected = res.data.totalCount;
+        exportDr = res.data.totalDebitPaisa;
+        exportCr = res.data.totalCreditPaisa;
+        p += 1;
+      }
+      if (collected.length > 0) exportEntries = collected;
+    }
+    const exportRows = exportEntries.map((j) => ({
+      entry: j,
+      contactName: j.contactId ? contactNameById.get(j.contactId) ?? '' : '',
+      debitPaisa: j.lines.reduce((acc, l) => acc + l.debitPaisa, 0),
+      creditPaisa: j.lines.reduce((acc, l) => acc + l.creditPaisa, 0),
+    }));
     const cols: ExportColumnDef[] = [
       { label: t('common.date'), kind: 'text' },
       { label: t('accounts.voucherRef'), kind: 'text' },
@@ -131,7 +175,7 @@ export function DailyTransactionsPage() {
       sections: [
         {
           columns: cols,
-          rows: filteredRows.map((r) => [
+          rows: exportRows.map((r) => [
             { text: r.entry.date },
             { text: r.entry.ref },
             { text: r.entry.type },
@@ -144,8 +188,8 @@ export function DailyTransactionsPage() {
             { text: '' },
             { text: '' },
             { text: '' },
-            { text: formatPaisa(totals.debitPaisa), numeric: totals.debitPaisa / 100 },
-            { text: formatPaisa(totals.creditPaisa), numeric: totals.creditPaisa / 100 },
+            { text: formatPaisa(exportDr), numeric: exportDr / 100 },
+            { text: formatPaisa(exportCr), numeric: exportCr / 100 },
           ],
         },
       ],
@@ -180,9 +224,9 @@ export function DailyTransactionsPage() {
               setTypeFilter('');
             }}
             extraControls={
-              <div className="grid min-w-[165px] gap-1.5">
-                <Label>{t('accounts.entryType')}</Label>
-                <Select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+              <div className="flex items-center gap-1.5">
+                <Label className="shrink-0 whitespace-nowrap">{t('accounts.entryType')}</Label>
+                <Select className="w-[150px]" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
                   <option value="">{t('reports.allRecords')}</option>
                   {['Opening', 'Purchase', 'Invoice', 'Payment', 'Receipt', 'Refund', 'Credit note', 'Debit note', 'JV', 'Adjustment'].map(
                     (tp) => (
@@ -268,6 +312,14 @@ export function DailyTransactionsPage() {
               </table>
             </div>
           )}
+          {!invalidDateRange && !loading ? (
+            <PaginationBar
+              page={pagination.page}
+              pageSize={DEFAULT_PAGE_SIZE}
+              totalCount={totalCount}
+              onPageChange={pagination.setPage}
+            />
+          ) : null}
         </div>
       </Panel>
 

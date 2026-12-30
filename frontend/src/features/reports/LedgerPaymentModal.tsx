@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { FormField } from '@/components/common/FormField';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { COMPACT_INPUT_CLASS, COMPACT_SELECT_CLASS } from '@/hooks/useKeyboardFormNav';
 import { createRequestId } from '@/lib/utils';
 import { erpService } from '@/services/erpService';
 import { useAppStore } from '@/store/useAppStore';
@@ -275,10 +276,10 @@ export function LedgerPaymentModal({
             {direction === 'receive' ? t('payments.receiveMoney') : t('payments.payMoney')} · {contactName}
           </DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <FormField label={t('payments.typeCol')}>
-              <Select value={txType} onChange={(e) => setTxType(e.target.value as TxTypeOption)}>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <FormField compact label={t('payments.typeCol')}>
+              <Select className={COMPACT_SELECT_CLASS} value={txType} onChange={(e) => setTxType(e.target.value as TxTypeOption)}>
                 {txOptions.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
@@ -287,12 +288,12 @@ export function LedgerPaymentModal({
               </Select>
             </FormField>
 
-            <FormField label={t('common.date')}>
-              <Input type="date" value={date} max={businessDate} onChange={(e) => setDate(e.target.value)} />
+            <FormField compact label={t('common.date')}>
+              <Input type="date" className={COMPACT_INPUT_CLASS} value={date} max={businessDate} onChange={(e) => setDate(e.target.value)} />
             </FormField>
 
-            <FormField label={t('payments.paymentAccount')}>
-              <Select value={accountCode} onChange={(e) => setAccountCode(e.target.value)}>
+            <FormField compact label={t('payments.paymentAccount')}>
+              <Select className={COMPACT_SELECT_CLASS} value={accountCode} onChange={(e) => setAccountCode(e.target.value)}>
                 {accounts.map((acc) => (
                   <option key={acc.code} value={acc.code}>
                     {acc.code} · {acc.name}
@@ -301,12 +302,13 @@ export function LedgerPaymentModal({
               </Select>
             </FormField>
 
-            <FormField label={t('payments.amountCol')}>
+            <FormField compact label={t('payments.amountCol')}>
               <Input
                 type="number"
                 dir="ltr"
                 min="0.01"
                 step="0.01"
+                className={COMPACT_INPUT_CLASS}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0.00"
@@ -315,8 +317,9 @@ export function LedgerPaymentModal({
 
             {supportsAllocation ? (
               <>
-                <FormField label={t('payments.allocationMode')}>
+                <FormField compact label={t('payments.allocationMode')}>
                   <Select
+                    className={COMPACT_SELECT_CLASS}
                     value={allocationMode}
                     onChange={(e) => setAllocationMode(e.target.value as 'oldest_first' | 'individual')}
                   >
@@ -326,8 +329,8 @@ export function LedgerPaymentModal({
                 </FormField>
 
                 {allocationMode === 'individual' ? (
-                  <FormField label={t('payments.selectBill')}>
-                    <Select value={selectedDocId} onChange={(e) => setSelectedDocId(e.target.value)}>
+                  <FormField compact label={t('payments.selectBill')}>
+                    <Select className={COMPACT_SELECT_CLASS} value={selectedDocId} onChange={(e) => setSelectedDocId(e.target.value)}>
                       {openDocs.map((d) => (
                         <option key={d.docId} value={d.docId}>
                           {d.ref} ({d.date}) — {formatPaisa(d.openPaisa)}
@@ -339,9 +342,10 @@ export function LedgerPaymentModal({
               </>
             ) : null}
 
-            <FormField label={t('accounts.narration')} className="sm:col-span-2">
+            <FormField compact label={t('accounts.narration')} className="sm:col-span-2">
               <Input
                 type="text"
+                className={COMPACT_INPUT_CLASS}
                 value={narration}
                 onChange={(e) => setNarration(e.target.value)}
                 placeholder={t('accounts.narration')}
@@ -351,32 +355,32 @@ export function LedgerPaymentModal({
 
           {supportsAllocation && previewAllocations.length > 0 ? (
             <div className="rounded-[6px] border border-line">
-              <div className="border-b border-line bg-brand-tint px-3 py-1.5 text-[12px] font-semibold text-ink">
+              <div className="border-b border-line bg-brand-tint px-3 py-1 text-[11.5px] font-semibold text-ink">
                 {t('payments.allocationPreview')}
               </div>
-              <div className="max-h-48 overflow-y-auto">
+              <div className="erp-table-scroll max-h-44">
                 <table className="w-full border-collapse text-[12px]">
                   <thead>
                     <tr className="bg-table-head text-table-head-text">
-                      <th className="px-2.5 py-1.5 text-start">{t('accounts.voucherRef')}</th>
-                      <th className="px-2.5 py-1.5 text-start">{t('common.date')}</th>
-                      <th className="px-2.5 py-1.5 text-end">{t('reports.outstandingBalance')}</th>
-                      <th className="px-2.5 py-1.5 text-end">{t('payments.amountCol')}</th>
-                      <th className="px-2.5 py-1.5 text-end">{t('payments.remainingAfter')}</th>
+                      <th className="px-2.5 text-start">{t('accounts.voucherRef')}</th>
+                      <th className="px-2.5 text-start">{t('common.date')}</th>
+                      <th className="px-2.5 text-end">{t('reports.outstandingBalance')}</th>
+                      <th className="px-2.5 text-end">{t('payments.amountCol')}</th>
+                      <th className="px-2.5 text-end">{t('payments.remainingAfter')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {previewAllocations.map((row) => (
                       <tr key={row.docId} className="border-t border-line-soft">
-                        <td className="px-2.5 py-1.5 font-medium">{row.ref}</td>
-                        <td className="px-2.5 py-1.5">{row.date}</td>
-                        <td className="num px-2.5 py-1.5 text-end">
+                        <td className="px-2.5 font-medium">{row.ref}</td>
+                        <td className="px-2.5">{row.date}</td>
+                        <td className="num px-2.5 text-end">
                           <bdi dir="ltr">{formatPaisa(row.openPaisa)}</bdi>
                         </td>
-                        <td className="num px-2.5 py-1.5 text-end font-semibold text-brand">
+                        <td className="num px-2.5 text-end font-semibold text-brand">
                           <bdi dir="ltr">{formatPaisa(row.allocatedPaisa)}</bdi>
                         </td>
-                        <td className="num px-2.5 py-1.5 text-end">
+                        <td className="num px-2.5 text-end">
                           <bdi dir="ltr">{formatPaisa(row.remainingPaisa)}</bdi>
                         </td>
                       </tr>
@@ -388,16 +392,16 @@ export function LedgerPaymentModal({
           ) : null}
 
           {error ? (
-            <div role="alert" className="rounded-[5px] border border-[#f5c2c7] bg-[#fef2f2] px-3 py-2 text-[12.5px] font-medium text-danger">
+            <div role="alert" className="rounded-[5px] border border-[#f5c2c7] bg-[#fef2f2] px-2.5 py-1.5 text-[12px] font-medium text-danger">
               {error}
             </div>
           ) : null}
 
-          <div className="flex justify-end gap-2">
-            <Button type="button" onClick={onClose}>
+          <div className="flex justify-end gap-1.5">
+            <Button type="button" size="sm" onClick={onClose}>
               {t('common.cancel')}
             </Button>
-            <Button type="submit" variant="primary" disabled={submitting}>
+            <Button type="submit" size="sm" variant="primary" disabled={submitting}>
               {t('common.save')}
             </Button>
           </div>

@@ -172,9 +172,8 @@ export function AppShell() {
   }, [currentRoute, navigate, session, showToast, t]);
 
   const routeDenied = Boolean(session && currentRoute && !isRouteAllowed(session, currentRoute.id));
-  const isCompactMasterRoute = Boolean(
-    currentRoute &&
-      ['suppliers', 'customers', 'parties', 'products', 'employees'].includes(currentRoute.id),
+  const isCompactViewportRoute = Boolean(
+    currentRoute && currentRoute.id !== 'home',
   );
 
   const businessDisplayName = isUrdu
@@ -213,6 +212,7 @@ export function AppShell() {
     <div
       className={cn(
         'grid min-h-screen bg-canvas',
+        isCompactViewportRoute && 'lg:h-dvh lg:overflow-hidden',
         sidebarCollapsed
           ? 'lg:grid-cols-[68px_minmax(0,1fr)]'
           : 'lg:grid-cols-[240px_minmax(0,1fr)]',
@@ -388,7 +388,12 @@ export function AppShell() {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex min-w-0 flex-col">
+      <div
+        className={cn(
+          'flex min-w-0 flex-col',
+          isCompactViewportRoute && 'lg:h-dvh lg:min-h-0 lg:overflow-hidden',
+        )}
+      >
         <header className="sticky top-0 z-20 flex h-[65px] items-center justify-between gap-3 border-b border-line bg-surface px-4 lg:px-7">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
@@ -457,8 +462,8 @@ export function AppShell() {
         <main
           className={cn(
             'mx-auto w-full flex-1',
-            isCompactMasterRoute
-              ? 'max-w-none p-3 sm:p-4 lg:flex lg:h-[calc(100dvh-65px)] lg:flex-col lg:overflow-hidden lg:p-3'
+            isCompactViewportRoute
+              ? 'max-w-none p-3 sm:p-4 lg:flex lg:h-[calc(100dvh-65px)] lg:max-h-[calc(100dvh-65px)] lg:flex-none lg:flex-col lg:overflow-hidden lg:p-3'
               : 'max-w-[1560px] p-4 sm:p-6',
           )}
         >

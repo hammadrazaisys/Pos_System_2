@@ -298,6 +298,18 @@
     "savedSuccess": "Saved successfully.",
     "error": "An error occurred."
   },
+  "pagination": {
+    "label": "Table pagination",
+    "showingPrefix": "Showing",
+    "showingEmpty": "Showing 0 of 0",
+    "of": "of",
+    "pagePrefix": "Page",
+    "previous": "Previous",
+    "next": "Next",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "broughtForward": "Brought forward (prior page)"
+  },
   "validation": {
     "usernameRequired": "Username is required",
     "passwordRequired": "Password is required",

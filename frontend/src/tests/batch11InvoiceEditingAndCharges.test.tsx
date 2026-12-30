@@ -96,7 +96,7 @@ describe('Batch 11: Home Dashboard, Charges Reason, Purchase/Sale Edit & CashMem
     }
   });
 
-  it('loads Edit Invoice mode, requires editReason, saves changes, and shows Revision History', async () => {
+  it('loads Edit Invoice mode without mandatory editReason, saves changes, and shows Revision History', async () => {
     const user = userEvent.setup();
     const supRes = await erpService.listContacts('supplier');
     const prodRes = await erpService.listProducts();
@@ -138,15 +138,14 @@ describe('Batch 11: Home Dashboard, Charges Reason, Purchase/Sale Edit & CashMem
     render(<App />);
 
     expect(await screen.findByText(new RegExp(`Editing ${pur.data.ref}`))).toBeInTheDocument();
-    const reasonInput = screen.getByPlaceholderText(/Incorrect quantity/i);
-    await user.type(reasonInput, 'Updated delivery cost');
+    expect(screen.queryByPlaceholderText(/Incorrect quantity/i)).not.toBeInTheDocument();
 
     const saveBtn = screen.getByRole('button', { name: /Save Changes/i });
     // B-UAT-02: No-change edit must be rejected without creating a revision
     await user.click(saveBtn);
     expect(await screen.findByText(/No changes detected/i)).toBeInTheDocument();
 
-    // Update charges from 50.00 to 75.00 and save
+    // Update charges from 50.00 to 75.00 and save without entering an edit reason
     const chargesLabel = screen.getAllByText(/^Charges \((Payable|Receivable)\)$/i)[0]!;
     const chargesInput = chargesLabel.closest('div')!.querySelector('input[type="number"]')!;
     await user.clear(chargesInput);
@@ -158,7 +157,7 @@ describe('Batch 11: Home Dashboard, Charges Reason, Purchase/Sale Edit & CashMem
     });
 
     await user.click(screen.getByRole('button', { name: /Revision History/i }));
-    expect(await screen.findByText('Updated delivery cost')).toBeInTheDocument();
+    expect(await screen.findByText('Purchase invoice updated')).toBeInTheDocument();
     // B-UAT-01: Revision History lists both Rev #2 and Rev #1 original baseline
     expect(screen.getByText('Rev #2')).toBeInTheDocument();
     expect(screen.getByText('Rev #1')).toBeInTheDocument();

@@ -514,7 +514,7 @@ export function ProductsPage() {
                 <Input id="prod-category" className={COMPACT_INPUT_CLASS} {...register('category')} />
               </FormField>
 
-              <FormField compact className="lg:col-span-2" label={t('products.measureCategory')} htmlFor="prod-measure-cat">
+              <FormField compact className="lg:col-span-3" label={t('products.measureCategory')} htmlFor="prod-measure-cat">
                 {editing ? (
                   <Input
                     id="prod-measure-cat"
@@ -595,7 +595,7 @@ export function ProductsPage() {
 
               <FormField
                 compact
-                className="lg:col-span-2"
+                className="lg:col-span-3"
                 label={t('products.cost')}
                 htmlFor="prod-cost"
                 required
@@ -653,7 +653,7 @@ export function ProductsPage() {
                 </div>
               </FormField>
 
-              <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-6">
+              <div className="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-4">
                 <div className="rounded-[5px] border border-line bg-white px-2 py-0.5">
                   <BarcodePreview
                     value={watchedBarcode || nextPreviewSku}
@@ -779,6 +779,7 @@ export function ProductsPage() {
           rows={filteredProducts}
           getRowKey={(r) => r.id}
           emptyText={t('common.noRecords')}
+          paginationResetKey={`${search}|${categoryFilter}|${unitFilter}|${statusFilter}`}
           toolbar={
             <div className="flex w-full flex-wrap items-center gap-2">
               <div className="flex w-full min-w-[190px] items-center gap-1.5 sm:w-[240px]">

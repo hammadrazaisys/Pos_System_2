@@ -50,7 +50,7 @@ function wrapPrintDocumentHtml(bodyHtml: string, params: {
 }): string {
   const pageRule =
     params.paperSize === '80mm'
-      ? `@page { size: 80mm ${Math.max(80, Math.round(params.thermalHeightMm ?? 210))}mm; margin: 2mm; }`
+      ? `@page { size: 80mm ${Math.max(80, Math.round(params.thermalHeightMm ?? 210))}mm; margin: 0; }`
       : `@page { size: ${params.paperSize} ${params.landscape ? 'landscape' : 'portrait'}; margin: 8mm; }`;
 
   return `<!doctype html>
@@ -78,13 +78,16 @@ function wrapPrintDocumentHtml(bodyHtml: string, params: {
 
   /* Monochrome Cash Memo Invoice (80mm, A5, A4) */
   .erp-cash-memo { background: #ffffff; color: #000000; border: none; border-radius: 0; box-sizing: border-box; font-variant-numeric: tabular-nums; }
-  .erp-cash-memo--80mm { width: 76mm; max-width: 76mm; margin: 0; padding: 1.5mm; font-size: 10px; line-height: 1.3; }
+  .erp-cash-memo--80mm { width: 78mm; max-width: 78mm; margin: 0; padding: 2mm; font-size: 9.5px; line-height: 1.25; overflow: hidden; }
   .erp-cash-memo--A5 { width: 100%; max-width: 100%; margin: 0 auto; padding: 4mm; font-size: 11px; line-height: 1.35; }
   .erp-cash-memo--A4 { width: 100%; max-width: 100%; margin: 0 auto; padding: 5mm; font-size: 12px; line-height: 1.4; }
   .erp-cm-header { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 6px; padding-bottom: 4px; }
-  .erp-cash-memo--80mm .erp-cm-header { grid-template-columns: 44px 1fr 20px; }
+  .erp-cash-memo--80mm .erp-cm-header { grid-template-columns: 1fr; gap: 2px; padding-bottom: 2px; }
+  .erp-cash-memo--80mm .erp-cm-header:has(.erp-cm-logo) { grid-template-columns: 36px 1fr 36px; gap: 4px; }
+  .erp-cash-memo--80mm .erp-cm-header:not(:has(.erp-cm-logo)) > div:first-child,
+  .erp-cash-memo--80mm .erp-cm-header:not(:has(.erp-cm-logo)) > div:last-child { display: none; }
   .erp-cm-logo { max-height: 44px; max-width: 56px; object-fit: contain; display: block; }
-  .erp-cash-memo--80mm .erp-cm-logo { max-height: 34px; max-width: 44px; }
+  .erp-cash-memo--80mm .erp-cm-logo { max-height: 34px; max-width: 36px; }
   .erp-cm-center { text-align: center; }
   .erp-cm-biz-name { font-weight: 700; font-size: 1.35em; letter-spacing: 0.03em; color: #000000; }
   .erp-cm-biz-meta { font-size: 0.88em; color: #000000; }
@@ -110,11 +113,24 @@ function wrapPrintDocumentHtml(bodyHtml: string, params: {
   .erp-cm-qty-table { border-collapse: collapse; }
   .erp-cm-qty-table td { border: 1px solid #000000; padding: 2px 6px; color: #000000; }
   .erp-cm-right-summary { flex: 1 1 auto; max-width: 240px; margin-inline-start: auto; border-top: 1.5px solid #000000; border-bottom: 1.5px solid #000000; font-size: 0.96em; }
-  .erp-cash-memo--80mm .erp-cm-bottom { flex-direction: column; gap: 6px; }
-  .erp-cash-memo--80mm .erp-cm-left-summary { width: 100%; }
-  .erp-cash-memo--80mm .erp-cm-qty-table { width: 100%; }
-  .erp-cash-memo--80mm .erp-cm-right-summary { width: 100%; max-width: 100%; margin-inline-start: 0; }
-  .erp-cash-memo--80mm .erp-cm-sum-row span:last-child { white-space: nowrap; }
+  .erp-cash-memo--80mm .erp-cm-heading-row { margin-bottom: 3px; padding: 1px 0 2px; }
+  .erp-cash-memo--80mm .erp-cm-meta-list { gap: 2px; margin-bottom: 3px; font-size: 0.94em; }
+  .erp-cash-memo--80mm .erp-cm-digit-box { min-width: 14px; height: 15px; padding: 0 2px; font-size: 0.9em; }
+  .erp-cash-memo--80mm .erp-cm-table { width: 100%; margin: 2px 0 4px; font-size: 0.94em; }
+  .erp-cash-memo--80mm .erp-cm-table th, .erp-cash-memo--80mm .erp-cm-table td { padding: 2px 2.5px; }
+  .erp-cash-memo--80mm .erp-cm-table th.num, .erp-cash-memo--80mm .erp-cm-table td.num { white-space: nowrap; }
+  .erp-cash-memo--80mm .erp-cm-bottom { display: flex; flex-direction: column; width: 100%; gap: 3px; margin-top: 3px; }
+  .erp-cash-memo--80mm .erp-cm-left-summary { flex: 0 0 auto; width: 100%; }
+  .erp-cash-memo--80mm .erp-cm-qty-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+  .erp-cash-memo--80mm .erp-cm-qty-table td { width: 50%; border: 1px solid #000000; padding: 2px 4px; font-size: 0.95em; }
+  .erp-cash-memo--80mm .erp-cm-qty-table td:first-child { text-align: start; }
+  .erp-cash-memo--80mm .erp-cm-qty-table td:last-child { text-align: end; white-space: nowrap; font-weight: 700; }
+  .erp-cash-memo--80mm .erp-cm-right-summary { flex: 0 0 auto; width: 100%; max-width: 100%; margin-inline-start: 0; border-top: 1px solid #000000; border-bottom: 1.5px solid #000000; }
+  .erp-cash-memo--80mm .erp-cm-sum-row { display: flex; justify-content: space-between; align-items: baseline; padding: 1.5px 0; gap: 6px; }
+  .erp-cash-memo--80mm .erp-cm-sum-row span:first-child { min-width: 0; text-align: start; }
+  .erp-cash-memo--80mm .erp-cm-sum-row span:last-child { white-space: nowrap; text-align: end; }
+  .erp-cash-memo--80mm .erp-cm-thanks { margin-top: 4px; }
+  .erp-cash-memo--80mm .erp-cm-footer { margin-top: 3px; padding-top: 3px; }
   .erp-cm-sum-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
   .erp-cm-sum-row--total { border-top: 1px solid #000000; border-bottom: 1px solid #000000; margin: 2px 0; padding: 2.5px 0; font-weight: 700; }
   .erp-cm-sum-row--strong { border-top: 1px solid #000000; margin-top: 2px; padding-top: 2.5px; font-weight: 700; }

@@ -36,6 +36,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { TradeDocumentModal } from '@/features/trade/TradeDocumentModal';
+import { COMPACT_INPUT_CLASS, COMPACT_SELECT_CLASS } from '@/hooks/useKeyboardFormNav';
 
 export interface SaleEntryPageProps {
   mode: 'cash' | 'credit';
@@ -618,7 +619,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
     {
       key: 'item',
       header: t('purchase.itemCol'),
-      width: '20%',
+      width: '19%',
       renderCell: (row) => {
         const product = productMap.get(row.productId);
         return (
@@ -639,7 +640,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
     {
       key: 'packing',
       header: t('purchase.packingCol'),
-      width: '8%',
+      width: '7%',
       renderCell: (row) => {
         const product = productMap.get(row.productId);
         return <span className="text-[11.5px] text-muted">{product?.packing || '-'}</span>;
@@ -648,7 +649,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
     {
       key: 'rate',
       header: t('sale.rateCol'),
-      width: '12%',
+      width: '11%',
       align: 'end',
       renderCell: (row, idx) => (
         <Input
@@ -675,7 +676,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
     {
       key: 'unitQty',
       header: t('purchase.unitCol'),
-      width: '18%',
+      width: '19%',
       renderCell: (row, idx) => {
         const product = productMap.get(row.productId);
         const compatibleUnits = product
@@ -739,7 +740,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
     {
       key: 'gross',
       header: t('purchase.grossCol'),
-      width: '10%',
+      width: '9%',
       align: 'end',
       renderCell: (_row, idx) => (
         <span className="num">
@@ -775,7 +776,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
     {
       key: 'discAmt',
       header: t('purchase.discAmtCol'),
-      width: '10%',
+      width: '9%',
       align: 'end',
       renderCell: (row, idx) => (
         <Input
@@ -836,8 +837,9 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
   const focusedLastRate = focusedProductId ? lastSoldRates[focusedProductId] : undefined;
 
   return (
-    <div>
+    <div className="flex flex-col lg:h-full lg:min-h-0">
       <PageHeader
+        compact
         title={
           editingDoc
             ? t('trade.editSaleTitle', {
@@ -851,11 +853,11 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
         }
         subtitle={t('sale.subtitle')}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" onClick={() => navigate('/sale/history')}>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button type="button" size="sm" onClick={() => navigate('/sale/history')}>
               {t('sale.historyTitle')}
             </Button>
-            <Button type="button" onClick={resetBill}>
+            <Button type="button" size="sm" onClick={resetBill}>
               {editingDoc ? t('common.cancel') : t('purchase.newBill')}
             </Button>
           </div>
@@ -863,7 +865,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
       />
 
       {editingDoc ? (
-        <div className="mb-3 rounded-[7px] border border-brand/30 bg-brand-tint px-4 py-2.5 text-[13px] text-ink">
+        <div className="mb-2 shrink-0 rounded-[6px] border border-brand/30 bg-brand-tint px-3 py-1.5 text-[12px] text-ink">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>
               <strong>Editing {editingDoc.ref}</strong> · Original Total:{' '}
@@ -881,14 +883,20 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
         </div>
       ) : null}
 
-      <form onSubmit={handleSave}>
-        <Panel>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
-            <FormField label={t('sale.customer')} required={mode === 'credit'} className="lg:col-span-2">
+      <form onSubmit={handleSave} className="flex flex-col lg:min-h-0 lg:flex-1">
+        <Panel compact className="shrink-0">
+          <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-12">
+            <FormField
+              compact
+              label={t('sale.customer')}
+              required={mode === 'credit'}
+              className="lg:col-span-5"
+            >
               {!inlineMode ? (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <div className="min-w-0 flex-1">
                     <SearchCombobox
+                      className={COMPACT_INPUT_CLASS}
                       options={customerOptions}
                       value={contactId}
                       onChange={(v) => {
@@ -904,6 +912,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                   </div>
                   <Button
                     type="button"
+                    size="sm"
                     onClick={() => {
                       setInlineMode(true);
                       setContactId('');
@@ -913,9 +922,10 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                   </Button>
                 </div>
               ) : (
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid gap-1.5 sm:grid-cols-2">
                   <Input
                     type="text"
+                    className={COMPACT_INPUT_CLASS}
                     value={inlineName}
                     onChange={(e) => setInlineName(e.target.value)}
                     placeholder={t('sale.inlineName')}
@@ -924,6 +934,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                     <Input
                       type="tel"
                       dir="ltr"
+                      className={COMPACT_INPUT_CLASS}
                       value={inlinePhone}
                       onChange={(e) => setInlinePhone(e.target.value)}
                       placeholder={t('sale.inlinePhone')}
@@ -944,16 +955,28 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
               )}
             </FormField>
 
-            <FormField label={t('purchase.invoiceNo')}>
-              <Input type="text" readOnly value={t('purchase.autoNumber')} />
+            <FormField compact label={t('purchase.invoiceNo')} className="lg:col-span-2">
+              <Input
+                type="text"
+                readOnly
+                className={COMPACT_INPUT_CLASS}
+                value={t('purchase.autoNumber')}
+              />
             </FormField>
 
-            <FormField label={t('app.businessDate')}>
-              <Input type="text" readOnly dir="ltr" value={businessDate} />
+            <FormField compact label={t('app.businessDate')} className="lg:col-span-2">
+              <Input
+                type="text"
+                readOnly
+                dir="ltr"
+                className={COMPACT_INPUT_CLASS}
+                value={businessDate}
+              />
             </FormField>
 
-            <FormField label={t('sale.priceType')}>
+            <FormField compact label={t('sale.priceType')} className="lg:col-span-3">
               <Select
+                className={COMPACT_SELECT_CLASS}
                 value={saleType}
                 onChange={(e) => handlePriceTypeChange(e.target.value as 'Retail' | 'Wholesale')}
               >
@@ -961,8 +984,10 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                 <option value="Wholesale">{t('sale.wholesale')}</option>
               </Select>
             </FormField>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-4 text-[12px] text-muted md:col-span-2 lg:col-span-5">
+          {selectedCustomer || (!inlineMode && mode === 'cash') ? (
+            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[11px] text-muted">
               {selectedCustomer ? (
                 <>
                   <span>
@@ -976,16 +1001,17 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                     <strong className="text-ink">{selectedCustomer.address || '-'}</strong>
                   </span>
                 </>
-              ) : !inlineMode && mode === 'cash' ? (
+              ) : (
                 <span>{t('sale.walkInHint')}</span>
-              ) : null}
+              )}
             </div>
-          </div>
+          ) : null}
 
-          <div className="mt-4 grid gap-3 border-t border-line pt-3.5 md:grid-cols-2">
-            <FormField label={t('purchase.scanPlaceholder')}>
+          <div className="mt-2 grid gap-2 border-t border-line-soft pt-2 md:grid-cols-2">
+            <FormField compact label={t('purchase.scanPlaceholder')}>
               <Input
                 type="text"
+                className={COMPACT_INPUT_CLASS}
                 value={scanText}
                 onChange={(e) => setScanText(e.target.value)}
                 onKeyDown={handleScanSubmit}
@@ -993,8 +1019,9 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
               />
             </FormField>
 
-            <FormField label={t('sale.addItemLabel')}>
+            <FormField compact label={t('sale.addItemLabel')}>
               <SearchCombobox
+                className={COMPACT_INPUT_CLASS}
                 options={productOptions}
                 value={pickerProductId}
                 onChange={handlePickProduct}
@@ -1006,8 +1033,15 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
           </div>
         </Panel>
 
-        <Panel>
+        <Panel
+          compact
+          padded={false}
+          className="flex min-h-0 flex-1 flex-col"
+          bodyClassName="flex min-h-0 flex-1 flex-col p-2"
+        >
           <EditableGrid
+            compact
+            fillHeight
             columns={columns}
             rows={lines}
             getRowKey={(r) => r.rowKey}
@@ -1015,11 +1049,11 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
               setLines((prev) => prev.filter((_, itemIdx) => itemIdx !== idx))
             }
             removeRowLabel={t('common.remove')}
-            minHeightClass="min-h-[200px] max-h-[42vh]"
-            tableMinWidthClass="min-w-[980px]"
+            minHeightClass="min-h-[140px]"
+            tableMinWidthClass="min-w-[860px]"
           />
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+          <div className="mt-1.5 flex shrink-0 flex-wrap items-center justify-between gap-2 text-[11.5px]">
             <div className="text-muted">
               {focusedProduct ? (
                 <span>
@@ -1049,62 +1083,53 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                 <span>{t('sale.itemsRequired')}</span>
               )}
             </div>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                onClick={() => (editingDoc ? navigate('/sale/history') : resetBill())}
-              >
-                {t('common.cancel')}
-              </Button>
-              <Button type="submit" variant="primary" disabled={submitting || Boolean(liveStockError)}>
-                {editingDoc
-                  ? t('trade.saveChanges', 'Save Changes')
-                  : mode === 'cash'
-                    ? t('sale.saveCashSale')
-                    : t('sale.saveCreditSale')}
-              </Button>
-            </div>
+            <span className="num text-[11px] font-medium text-muted">
+              {t('common.itemsCount', { count: lines.length, defaultValue: '{{count}} items' })}
+            </span>
           </div>
           {liveStockError ? (
             <div
               role="alert"
-              className="mt-3 rounded-[5px] border border-[#f5c2c7] bg-[#fef2f2] px-3 py-2 text-[12.5px] font-medium text-danger"
+              className="mt-1.5 shrink-0 rounded-[5px] border border-[#f5c2c7] bg-[#fef2f2] px-2.5 py-1.5 text-[12px] font-medium text-danger"
             >
               {liveStockError}
             </div>
           ) : null}
         </Panel>
 
-        <Panel padded>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <FormField label={t('purchase.billDiscountPct')}>
+        <Panel compact className="mb-0 shrink-0">
+          <div className="grid gap-2.5 lg:grid-cols-12">
+            <div className="flex flex-wrap content-start items-center gap-x-2.5 gap-y-1.5 lg:col-span-7">
+              <FormField compact label={t('purchase.billDiscountPct')} className="w-[140px]">
                 <Input
                   type="number"
                   dir="ltr"
                   min="0"
                   max="100"
                   step="0.01"
+                  className={COMPACT_INPUT_CLASS}
                   value={billDiscountPct}
                   onChange={(e) => setBillDiscountPct(e.target.value)}
                 />
               </FormField>
 
-              <FormField label="Charges (Receivable)">
+              <FormField compact label="Charges (Receivable)" className="w-[155px]">
                 <Input
                   type="number"
                   dir="ltr"
                   min="0"
                   step="0.01"
+                  className={COMPACT_INPUT_CLASS}
                   value={charges}
                   onChange={(e) => setCharges(e.target.value)}
                 />
               </FormField>
 
-              <FormField label={t('purchase.chargesReason', 'Charges Reason')}>
+              <FormField compact label={t('purchase.chargesReason', 'Charges Reason')} className="min-w-[165px] flex-1">
                 <Input
                   type="text"
                   list="sale-charges-reasons"
+                  className={COMPACT_INPUT_CLASS}
                   value={chargesReason}
                   onChange={(e) => setChargesReason(e.target.value)}
                   placeholder={t('purchase.chargesReasonPlaceholder', 'e.g. Delivery Charges')}
@@ -1119,8 +1144,9 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                 </datalist>
               </FormField>
 
-              <FormField label={t('purchase.paymentAccount')}>
+              <FormField compact label={t('purchase.paymentAccount')} className="min-w-[185px]">
                 <Select
+                  className={COMPACT_SELECT_CLASS}
                   value={paymentAccountCode}
                   onChange={(e) => setPaymentAccountCode(e.target.value)}
                 >
@@ -1132,13 +1158,14 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                 </Select>
               </FormField>
 
-              <FormField label={t('sale.tenderAmount')}>
+              <FormField compact label={t('sale.tenderAmount')} className="min-w-[300px] flex-1">
                 <div className="flex items-center gap-1.5">
                   <Input
                     type="number"
                     dir="ltr"
                     min="0"
                     step="0.01"
+                    className={`${COMPACT_INPUT_CLASS} min-w-[88px] flex-1`}
                     disabled={Boolean(editingDoc)}
                     value={tenderAmount}
                     onChange={(e) => {
@@ -1149,6 +1176,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                   {mode === 'cash' && !editingDoc ? (
                     <Button
                       type="button"
+                      size="sm"
                       onClick={() => {
                         setTenderTouched(false);
                         setTenderAmount(fromMinorUnits(billTotals.invoiceTotalPaisa).toFixed(2));
@@ -1160,23 +1188,59 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                 </div>
               </FormField>
 
+              {mode === 'cash' && !contactId && !inlineMode ? (
+                <FormField compact label={t('sale.printName')} className="min-w-[175px] flex-1">
+                  <Input
+                    type="text"
+                    className={COMPACT_INPUT_CLASS}
+                    value={printName}
+                    onChange={(e) => setPrintName(e.target.value)}
+                    placeholder={t('sale.walkIn')}
+                  />
+                </FormField>
+              ) : null}
+
+              <FormField
+                compact
+                label={t('purchase.billNote')}
+                className="min-w-[155px] flex-1"
+              >
+                <Input
+                  type="text"
+                  className={COMPACT_INPUT_CLASS}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder={t('purchase.billNote')}
+                />
+              </FormField>
+
               {editingDoc ? (
                 <>
-                  <FormField label={t('purchase.date')} required>
+                  <FormField compact label={t('purchase.date')} required className="w-[185px]">
                     <Input
                       type="date"
                       max={businessDate}
+                      className={COMPACT_INPUT_CLASS}
                       value={editDate}
                       onChange={(e) => setEditDate(e.target.value)}
                     />
                   </FormField>
-                  <FormField label={t('trade.editReason', 'Edit Reason')} required className="sm:col-span-2">
+                  <FormField
+                    compact
+                    label={t('trade.editReason', 'Edit Reason')}
+                    required
+                    className="min-w-[240px] flex-1"
+                  >
                     <Input
                       type="text"
                       list="sale-edit-reasons"
+                      className={COMPACT_INPUT_CLASS}
                       value={editReason}
                       onChange={(e) => setEditReason(e.target.value)}
-                      placeholder={t('trade.editReasonPlaceholder', 'e.g. Incorrect quantity, rate, customer, or missing delivery charges')}
+                      placeholder={t(
+                        'trade.editReasonPlaceholder',
+                        'e.g. Incorrect quantity, rate, customer, or missing delivery charges',
+                      )}
                     />
                     <datalist id="sale-edit-reasons">
                       <option value="Incorrect quantity" />
@@ -1189,128 +1253,129 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
                   </FormField>
                 </>
               ) : null}
-
-              {mode === 'cash' && !contactId && !inlineMode ? (
-                <FormField label={t('sale.printName')}>
-                  <Input
-                    type="text"
-                    value={printName}
-                    onChange={(e) => setPrintName(e.target.value)}
-                    placeholder={t('sale.walkIn')}
-                  />
-                </FormField>
-              ) : null}
-
-              <FormField
-                label={t('purchase.billNote')}
-                className={mode === 'cash' && !contactId && !inlineMode ? '' : 'sm:col-span-2'}
-              >
-                <Input
-                  type="text"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder={t('purchase.billNote')}
-                />
-              </FormField>
             </div>
 
-            <div className="space-y-2 rounded-[7px] border border-line bg-brand-tint p-4 text-[13px] tabular-nums">
-              <div className="flex justify-between">
-                <span className="text-muted">{t('purchase.grossTotal')}</span>
-                <span className="num">
-                  <bdi dir="ltr">{formatPaisa(billTotals.grossTotalPaisa)}</bdi>
-                </span>
+            <div className="flex flex-col justify-between gap-1.5 rounded-[6px] border border-line bg-brand-tint px-3 py-2 text-[11.5px] tabular-nums lg:col-span-5">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted">{t('purchase.grossTotal')}</span>
+                  <span className="num whitespace-nowrap font-medium">
+                    <bdi dir="ltr">{formatPaisa(billTotals.grossTotalPaisa)}</bdi>
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted">{t('purchase.itemDiscounts')}</span>
+                  <span className="num whitespace-nowrap">
+                    <bdi dir="ltr">{formatPaisa(billTotals.itemDiscountTotalPaisa)}</bdi>
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted">{t('purchase.billDiscount')}</span>
+                  <span className="num whitespace-nowrap">
+                    <bdi dir="ltr">{formatPaisa(billTotals.billDiscountPaisa)}</bdi>
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted">Charges</span>
+                  <span className="num whitespace-nowrap">
+                    <bdi dir="ltr">{formatPaisa(billTotals.chargesPaisa)}</bdi>
+                  </span>
+                </div>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted">{t('purchase.itemDiscounts')}</span>
-                <span className="num">
-                  <bdi dir="ltr">{formatPaisa(billTotals.itemDiscountTotalPaisa)}</bdi>
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted">{t('purchase.billDiscount')}</span>
-                <span className="num">
-                  <bdi dir="ltr">{formatPaisa(billTotals.billDiscountPaisa)}</bdi>
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted">Charges (Receivable)</span>
-                <span className="num">
-                  <bdi dir="ltr">{formatPaisa(billTotals.chargesPaisa)}</bdi>
-                </span>
-              </div>
-              <div className="flex justify-between border-t border-line pt-2 text-[15px] font-semibold text-navy">
+
+              <div className="flex items-center justify-between border-t border-line pt-1 text-[13.5px] font-semibold text-navy">
                 <span>{t('purchase.netTotal')}</span>
-                <span className="num">
+                <span className="num whitespace-nowrap">
                   <bdi dir="ltr">{formatPaisa(billTotals.invoiceTotalPaisa)}</bdi>
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted">
-                  {mode === 'cash' && tenderPaisaPreview > billTotals.invoiceTotalPaisa
-                    ? t('cashMemo.cashTendered')
-                    : t('sale.tenderAmount')}
-                </span>
-                <span className="num">
-                  <bdi dir="ltr">{formatPaisa(tenderPaisaPreview)}</bdi>
-                </span>
-              </div>
-              {mode === 'cash' ? (
-                <>
-                  <div className="flex justify-between font-semibold text-brand">
-                    <span>
+
+              <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-muted">
+                    {mode === 'cash' && tenderPaisaPreview > billTotals.invoiceTotalPaisa
+                      ? t('cashMemo.cashTendered')
+                      : t('sale.tenderAmount')}
+                  </span>
+                  <span className="num shrink-0 whitespace-nowrap">
+                    <bdi dir="ltr">{formatPaisa(tenderPaisaPreview)}</bdi>
+                  </span>
+                </div>
+                {mode === 'cash' ? (
+                  <div className="flex items-center justify-between gap-2 font-semibold text-brand">
+                    <span className="truncate">
                       {tenderPaisaPreview > billTotals.invoiceTotalPaisa
                         ? t('cashMemo.changeReturned')
                         : t('sale.changeAmount')}
                     </span>
-                    <span className="num">
+                    <span className="num shrink-0 whitespace-nowrap">
                       <bdi dir="ltr">{formatPaisa(changePreviewPaisa)}</bdi>
                     </span>
                   </div>
-                  {tenderPaisaPreview > billTotals.invoiceTotalPaisa ? (
-                    <div className="flex justify-between font-semibold text-navy">
-                      <span>{t('cashMemo.netPayment')}</span>
-                      <span className="num">
-                        <bdi dir="ltr">{formatPaisa(billTotals.invoiceTotalPaisa)}</bdi>
-                      </span>
-                    </div>
-                  ) : null}
-                </>
-              ) : (
-                <>
-                  <div className="flex justify-between font-semibold text-brand">
-                    <span>{t('purchase.due')}</span>
-                    <span className="num">
+                ) : (
+                  <div className="flex items-center justify-between gap-2 font-semibold text-brand">
+                    <span className="truncate">{t('purchase.due')}</span>
+                    <span className="num shrink-0 whitespace-nowrap">
                       <bdi dir="ltr">{formatPaisa(outstandingPreviewPaisa)}</bdi>
                     </span>
                   </div>
-                  {selectedCustomer ? (
-                    <div className="mt-2 space-y-1 border-t border-line pt-2 text-[12px]">
-                      <div className="flex justify-between text-muted">
-                        <span>{t('sale.previousBalance')}</span>
-                        <span className="num">
-                          <bdi dir="ltr">{formatPaisa(previousBalancePaisa)}</bdi>
-                        </span>
-                      </div>
-                      <div className="flex justify-between font-semibold text-navy">
-                        <span>{t('sale.totalReceivable')}</span>
-                        <span className="num">
-                          <bdi dir="ltr">
-                            {formatPaisa(previousBalancePaisa + outstandingPreviewPaisa)}
-                          </bdi>
-                        </span>
-                      </div>
-                    </div>
-                  ) : null}
-                </>
-              )}
+                )}
+              </div>
+
+              {mode === 'credit' && selectedCustomer ? (
+                <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-line-soft pt-1 text-[11px]">
+                  <span className="text-muted">
+                    {t('sale.previousBalance')}:{' '}
+                    <bdi dir="ltr" className="num font-medium text-ink">
+                      {formatPaisa(previousBalancePaisa)}
+                    </bdi>
+                  </span>
+                  <span className="font-semibold text-navy">
+                    {t('sale.totalReceivable')}:{' '}
+                    <bdi dir="ltr" className="num">
+                      {formatPaisa(previousBalancePaisa + outstandingPreviewPaisa)}
+                    </bdi>
+                  </span>
+                </div>
+              ) : null}
+
+              {mode === 'cash' && tenderPaisaPreview > billTotals.invoiceTotalPaisa ? (
+                <div className="flex justify-between text-[11.5px] font-semibold text-navy">
+                  <span>{t('cashMemo.netPayment')}</span>
+                  <span className="num">
+                    <bdi dir="ltr">{formatPaisa(billTotals.invoiceTotalPaisa)}</bdi>
+                  </span>
+                </div>
+              ) : null}
+
+              <div className="flex items-center justify-end gap-1.5 border-t border-line-soft pt-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => (editingDoc ? navigate('/sale/history') : resetBill())}
+                >
+                  {t('common.cancel')}
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="primary"
+                  disabled={submitting || Boolean(liveStockError)}
+                >
+                  {editingDoc
+                    ? t('trade.saveChanges', 'Save Changes')
+                    : mode === 'cash'
+                      ? t('sale.saveCashSale')
+                      : t('sale.saveCreditSale')}
+                </Button>
+              </div>
             </div>
           </div>
 
           {visibleError && visibleError !== liveStockError ? (
             <div
               role="alert"
-              className="mt-3 rounded-[5px] border border-[#f5c2c7] bg-[#fef2f2] px-3 py-2 text-[12.5px] text-danger"
+              className="mt-1.5 rounded-[5px] border border-[#f5c2c7] bg-[#fef2f2] px-2.5 py-1.5 text-[12px] text-danger"
             >
               {visibleError}
             </div>

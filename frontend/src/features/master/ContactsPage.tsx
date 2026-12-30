@@ -592,6 +592,7 @@ export function ContactsPage({ roleView }: ContactsPageProps) {
           rows={filteredContacts}
           getRowKey={(r) => r.id}
           emptyText={t('common.noRecords')}
+          paginationResetKey={`${roleView}|${search}|${statusFilter}`}
           toolbar={
             <div className="flex w-full flex-wrap items-center gap-2">
               <div className="flex w-full min-w-[200px] items-center gap-1.5 sm:w-[270px]">

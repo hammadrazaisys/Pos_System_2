@@ -89,53 +89,55 @@ export function ResetTestDataPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <PageHeader title={t('routes.reset27')} subtitle={t('utilities.resetSubtitle')} />
+    <div className="flex flex-col lg:h-full lg:min-h-0">
+      <PageHeader compact title={t('routes.reset27')} subtitle={t('utilities.resetSubtitle')} />
 
-      <Panel title={t('utilities.dataControls')}>
-        <div className="max-w-[780px] space-y-4">
-          <div className="flex items-start gap-2.5 rounded-[7px] border border-[#facc15]/60 bg-[#fefce8] p-3.5 text-[12.5px] text-[#854d0e]">
+      <Panel compact title={t('utilities.dataControls')} className="mb-0 shrink-0">
+        <div className="max-w-[780px] space-y-3">
+          <div className="flex items-start gap-2 rounded-[6px] border border-[#facc15]/60 bg-[#fefce8] p-2.5 text-[12px] text-[#854d0e]">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
               {resetSupported ? t('utilities.resetWarningText') : t('utilities.resetNotAvailable')}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button type="button" disabled={busy} onClick={() => void handleDownloadBackup()}>
-              <Download className="h-4 w-4" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" disabled={busy} onClick={() => void handleDownloadBackup()}>
+              <Download className="h-3.5 w-3.5" />
               <span>{t('utilities.downloadBackupFirst')}</span>
             </Button>
 
             {resetSupported ? (
               <>
-            <Button
-              type="button"
-              variant="danger"
-              disabled={busy}
-              onClick={() => {
-                setPendingMode('transactions');
-                setConfirmText('');
-                setErrorMsg(null);
-              }}
-            >
-              <Trash2 className="h-4 w-4" />
-              <span>{t('utilities.clearTransactionsKeepMasters')}</span>
-            </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="danger"
+                  disabled={busy}
+                  onClick={() => {
+                    setPendingMode('transactions');
+                    setConfirmText('');
+                    setErrorMsg(null);
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{t('utilities.clearTransactionsKeepMasters')}</span>
+                </Button>
 
-            <Button
-              type="button"
-              variant="danger"
-              disabled={busy}
-              onClick={() => {
-                setPendingMode('all');
-                setConfirmText('');
-                setErrorMsg(null);
-              }}
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>{t('utilities.restoreSampleData')}</span>
-            </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="danger"
+                  disabled={busy}
+                  onClick={() => {
+                    setPendingMode('all');
+                    setConfirmText('');
+                    setErrorMsg(null);
+                  }}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>{t('utilities.restoreSampleData')}</span>
+                </Button>
               </>
             ) : null}
           </div>

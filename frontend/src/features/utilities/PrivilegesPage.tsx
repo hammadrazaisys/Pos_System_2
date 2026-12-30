@@ -18,6 +18,7 @@ import { FormField } from '@/components/common/FormField';
 import { Select } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { COMPACT_SELECT_CLASS } from '@/hooks/useKeyboardFormNav';
 
 export function PrivilegesPage() {
   const { t } = useTranslation();
@@ -170,20 +171,26 @@ export function PrivilegesPage() {
   }
 
   return (
-    <div>
-      <PageHeader title={t('routes.privileges')} subtitle={t('utilities.privilegesSubtitle')} />
+    <div className="flex flex-col lg:h-full lg:min-h-0">
+      <PageHeader compact title={t('routes.privileges')} subtitle={t('utilities.privilegesSubtitle')} />
 
-      <Panel title={t('routes.privileges')}>
+      <Panel
+        compact
+        title={t('routes.privileges')}
+        className="mb-0 flex min-h-0 flex-1 flex-col"
+        bodyClassName="flex min-h-0 flex-1 flex-col p-2.5"
+      >
         {loading ? (
           <div className="py-10 text-center text-[13px] text-muted">{t('common.loading')}</div>
         ) : selectableUsers.length === 0 ? (
           <div className="py-8 text-center text-[13px] text-muted">{t('utilities.createUserFirst')}</div>
         ) : (
-          <form onSubmit={handleSave} className="space-y-4">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <FormField label={t('utilities.selectUser')} htmlFor="priv-user" className="min-w-[260px]">
+          <form onSubmit={handleSave} className="flex min-h-0 flex-1 flex-col gap-2">
+            <div className="flex shrink-0 flex-wrap items-end justify-between gap-2">
+              <FormField compact label={t('utilities.selectUser')} htmlFor="priv-user" className="min-w-[240px]">
                 <Select
                   id="priv-user"
+                  className={COMPACT_SELECT_CLASS}
                   value={selectedUserId}
                   onChange={(e) => handleUserChange(e.target.value)}
                 >
@@ -195,7 +202,7 @@ export function PrivilegesPage() {
                 </Select>
               </FormField>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {selectedUser ? (
                   <>
                     <Badge variant={selectedUser.active ? 'paid' : 'void'}>
@@ -226,23 +233,23 @@ export function PrivilegesPage() {
                 role={feedback.tone === 'error' ? 'alert' : 'status'}
                 className={
                   feedback.tone === 'error'
-                    ? 'rounded-[6px] border border-[#f5c2c7] bg-[#fef2f2] px-3 py-2 text-[12.5px] font-medium text-danger'
-                    : 'rounded-[6px] border border-[#bbf7d0] bg-[#f0fdf4] px-3 py-2 text-[12.5px] font-medium text-[#166534]'
+                    ? 'shrink-0 rounded-[5px] border border-[#f5c2c7] bg-[#fef2f2] px-2.5 py-1.5 text-[12px] font-medium text-danger'
+                    : 'shrink-0 rounded-[5px] border border-[#bbf7d0] bg-[#f0fdf4] px-2.5 py-1.5 text-[12px] font-medium text-[#166534]'
                 }
               >
                 {feedback.text}
               </div>
             ) : null}
 
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            <div className="thin-scroll grid min-h-0 flex-1 content-start gap-2 overflow-y-auto md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {assignableGroups.map((group) => {
                 const groupSelectedCount = group.items.filter((id) => selectedRoutes.has(id)).length;
                 return (
-                  <fieldset key={group.id} className="rounded-[6px] border border-line bg-brand-tint p-3">
-                    <div className="flex items-center justify-between gap-2 border-b border-line-soft pb-2">
-                      <legend className="text-[12.5px] font-semibold text-table-head-text">
+                  <fieldset key={group.id} className="rounded-[6px] border border-line bg-brand-tint p-2.5">
+                    <div className="flex items-center justify-between gap-2 border-b border-line-soft pb-1.5">
+                      <legend className="text-[12px] font-semibold text-table-head-text">
                         {t(group.labelKey)}{' '}
-                        <span className="text-[11px] font-normal text-muted">
+                        <span className="text-[10.5px] font-normal text-muted">
                           ({groupSelectedCount}/{group.items.length})
                         </span>
                       </legend>
@@ -250,27 +257,27 @@ export function PrivilegesPage() {
                         <button
                           type="button"
                           onClick={() => selectGroup(group.items)}
-                          className="rounded border border-line bg-surface px-1.5 py-0.5 text-[11px] font-medium text-ink hover:bg-brand-soft"
+                          className="rounded border border-line bg-surface px-1.5 py-0.5 text-[10.5px] font-medium text-ink hover:bg-brand-soft"
                         >
                           {t('utilities.groupSelectAll')}
                         </button>
                         <button
                           type="button"
                           onClick={() => clearGroup(group.items)}
-                          className="rounded border border-line bg-surface px-1.5 py-0.5 text-[11px] font-medium text-muted hover:bg-brand-soft"
+                          className="rounded border border-line bg-surface px-1.5 py-0.5 text-[10.5px] font-medium text-muted hover:bg-brand-soft"
                         >
                           {t('utilities.groupClearAll')}
                         </button>
                       </div>
                     </div>
-                    <div className="mt-2 space-y-1.5">
+                    <div className="mt-1.5 space-y-1">
                       {group.items.map((routeId) => {
                         const def = ROUTE_DEFINITIONS[routeId];
                         const checked = selectedRoutes.has(routeId);
                         return (
                           <label
                             key={routeId}
-                            className="flex cursor-pointer items-center gap-2 text-[12.5px] text-ink"
+                            className="flex cursor-pointer items-center gap-1.5 text-[12px] text-ink"
                           >
                             <input
                               type="checkbox"
@@ -287,8 +294,8 @@ export function PrivilegesPage() {
               })}
             </div>
 
-            <div className="flex items-center gap-3">
-              <Button type="submit" variant="primary" disabled={saving}>
+            <div className="flex shrink-0 items-center justify-end border-t border-line-soft pt-2">
+              <Button type="submit" size="sm" variant="primary" disabled={saving}>
                 {t('utilities.savePrivileges')}
               </Button>
             </div>

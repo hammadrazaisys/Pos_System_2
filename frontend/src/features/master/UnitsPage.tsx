@@ -64,63 +64,69 @@ export function UnitsPage() {
   };
 
   return (
-    <div>
-      <PageHeader title={t('units.title')} subtitle={t('units.subtitle')} />
+    <div className="flex flex-col lg:h-full lg:min-h-0">
+      <PageHeader compact title={t('units.title')} subtitle={t('units.subtitle')} />
 
-      <Panel title={t('units.panelTitle')} padded>
-        <form onSubmit={handleSubmit} className="max-w-[1100px]">
-          <div className="mb-3 flex flex-wrap gap-5">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] font-medium text-ink">
-              <input
-                type="radio"
-                name="unitMode"
-                value="all"
-                checked={mode === 'all'}
-                onChange={() => handleModeChange('all')}
-                className="h-4 w-4 accent-brand"
-              />
-              <span>{t('units.allUnits')}</span>
-            </label>
-            <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] font-medium text-ink">
-              <input
-                type="radio"
-                name="unitMode"
-                value="selected"
-                checked={mode === 'selected'}
-                onChange={() => handleModeChange('selected')}
-                className="h-4 w-4 accent-brand"
-              />
-              <span>{t('units.selectedOnly')}</span>
-            </label>
+      <Panel
+        compact
+        title={t('units.panelTitle')}
+        className="mb-0 flex min-h-0 flex-1 flex-col"
+        bodyClassName="flex min-h-0 flex-1 flex-col p-2.5"
+      >
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-2">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12.5px] font-medium text-ink">
+                <input
+                  type="radio"
+                  name="unitMode"
+                  value="all"
+                  checked={mode === 'all'}
+                  onChange={() => handleModeChange('all')}
+                  className="h-3.5 w-3.5 accent-brand"
+                />
+                <span>{t('units.allUnits')}</span>
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12.5px] font-medium text-ink">
+                <input
+                  type="radio"
+                  name="unitMode"
+                  value="selected"
+                  checked={mode === 'selected'}
+                  onChange={() => handleModeChange('selected')}
+                  className="h-3.5 w-3.5 accent-brand"
+                />
+                <span>{t('units.selectedOnly')}</span>
+              </label>
+            </div>
+            <p className="text-[11.5px] text-muted">{t('units.helperText')}</p>
           </div>
 
-          <p className="text-[12.5px] text-muted">{t('units.helperText')}</p>
-
-          <div className="my-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="thin-scroll grid min-h-0 flex-1 grid-cols-1 content-start gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {UOM_GROUPS.map((group) => (
               <section
                 key={group.category}
-                className="flex flex-col gap-2 rounded-[8px] border border-line bg-surface p-3"
+                className="flex flex-col gap-1.5 rounded-[7px] border border-line bg-surface p-2.5"
               >
-                <h3 className="text-[14px] font-semibold text-navy">
+                <h3 className="text-[12.5px] font-semibold text-navy">
                   {t(`units.categories.${group.category}`)}
                 </h3>
-                <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+                <div className="grid grid-cols-2 gap-x-2 gap-y-1">
                   {group.units.map((u) => {
                     const checked = mode === 'all' || selectedUnits.includes(u.name);
                     return (
                       <label
                         key={u.name}
-                        className="inline-flex cursor-pointer items-center gap-2 text-[12.5px] text-ink"
+                        className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-ink"
                       >
                         <input
                           type="checkbox"
                           checked={checked}
                           disabled={mode === 'all'}
                           onChange={() => toggleUnit(u.name)}
-                          className="h-4 w-4 accent-brand disabled:opacity-60"
+                          className="h-3.5 w-3.5 accent-brand disabled:opacity-60"
                         />
-                        <span>{t(`units.names.${u.name}`, { defaultValue: u.name })}</span>
+                        <span className="truncate">{t(`units.names.${u.name}`, { defaultValue: u.name })}</span>
                       </label>
                     );
                   })}
@@ -129,19 +135,21 @@ export function UnitsPage() {
             ))}
           </div>
 
-          <div className="mb-4 border-s-[3px] border-[#7098c1] bg-[#f0f5fa] px-3.5 py-2.5 text-[12px] leading-relaxed text-[#445d79]">
-            {t('units.callout')}
-          </div>
-
-          {error ? (
-            <div role="alert" className="mb-3 text-[12px] font-medium text-danger">
-              {error}
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-2">
+            <div className="flex-1 border-s-[3px] border-[#7098c1] bg-[#f0f5fa] px-2.5 py-1.5 text-[11.5px] leading-snug text-[#445d79]">
+              {t('units.callout')}
             </div>
-          ) : null}
-
-          <Button type="submit" variant="primary" disabled={saving}>
-            {t('units.saveUnits')}
-          </Button>
+            <div className="flex items-center gap-2">
+              {error ? (
+                <span role="alert" className="text-[12px] font-medium text-danger">
+                  {error}
+                </span>
+              ) : null}
+              <Button type="submit" size="sm" variant="primary" disabled={saving}>
+                {t('units.saveUnits')}
+              </Button>
+            </div>
+          </div>
         </form>
       </Panel>
     </div>

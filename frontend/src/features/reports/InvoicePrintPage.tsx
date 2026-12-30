@@ -19,6 +19,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { Panel } from '@/components/common/Panel';
 import { FormField } from '@/components/common/FormField';
 import { DateRangeFilter } from '@/components/common/DateRangeFilter';
+import { PaginationBar, useClientPagination } from '@/components/common/PaginationBar';
 import { TradeDocumentModal } from '@/features/trade/TradeDocumentModal';
 import {
   Dialog,
@@ -31,6 +32,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
+import { COMPACT_INPUT_CLASS, COMPACT_SELECT_CLASS } from '@/hooks/useKeyboardFormNav';
 
 function extractRefNumber(ref: string): number {
   const m = /(\d+)$/.exec(ref);
@@ -125,6 +127,11 @@ export function InvoicePrintPage() {
       .sort((a, b) => a.ref.localeCompare(b.ref, undefined, { numeric: true }));
   }, [kindDocs, singleDocId, from, to, refFrom, refTo, search, contactById]);
 
+  const docsPagination = useClientPagination(
+    matchedDocs,
+    `${docKind}|${singleDocId}|${from}|${to}|${refFrom}|${refTo}|${search}`,
+  );
+
   const cashMemoLabels = React.useMemo(() => getCashMemoLabels(t), [t]);
   const isReturnMode = docKind === 'sale_return' || docKind === 'purchase_return';
 
@@ -179,92 +186,131 @@ export function InvoicePrintPage() {
   }
 
   return (
-    <div>
+    <div className="flex flex-col lg:h-full lg:min-h-0">
       <PageHeader
+        compact
         title={t('routes.invoicePrint24')}
         subtitle={t('routeSummaries.invoicePrint24')}
       />
 
-      <Panel title={t('reports.printInvoices')}>
-        <div className="space-y-4">
-          <div className="grid gap-3 md:grid-cols-3">
-            <FormField label={t('reports.invoiceType')} htmlFor="ip-kind">
-              <Select
-                id="ip-kind"
-                value={docKind}
-                onChange={(e) => {
-                  setDocKind(e.target.value as 'sale' | 'purchase' | 'sale_return' | 'purchase_return');
-                  setRefFrom('');
-                  setRefTo('');
-                  setSingleDocId('');
-                }}
-              >
-                <option value="sale">{t('reports.salesInvoice')}</option>
-                <option value="purchase">{t('reports.purchaseBill')}</option>
-                <option value="sale_return">{t('cashMemo.saleReturn', { defaultValue: 'Sales Return' })}</option>
-                <option value="purchase_return">{t('cashMemo.purchaseReturn', { defaultValue: 'Purchase Return' })}</option>
-              </Select>
-            </FormField>
-
-            <FormField label={t('reports.paperSize')} htmlFor="ip-paper">
-              <Select
-                id="ip-paper"
-                value={paperSize}
-                onChange={(e) => setPaperSize(e.target.value as InvoicePrintFormat)}
-              >
-                <option value="80mm">{t('sale.thermalFormat')}</option>
-                <option value="A4">{t('sale.a4Format')}</option>
-                <option value="A5">{t('sale.a5Format')}</option>
-              </Select>
-            </FormField>
-
-            <FormField label={t('reports.copies')} htmlFor="ip-copies">
-              <Select
-                id="ip-copies"
-                value={String(copies)}
-                onChange={(e) => setCopies(Number(e.target.value))}
-              >
-                <option value="1">1</option>
-                <option value="2">2</option>
-                <option value="3">3</option>
-              </Select>
-            </FormField>
-
-            <FormField label={t('reports.invoiceNoFrom')} htmlFor="ip-from">
-              <Input
-                id="ip-from"
-                value={refFrom}
-                placeholder="0001"
-                onChange={(e) => setRefFrom(e.target.value)}
-              />
-            </FormField>
-
-            <FormField label={t('reports.invoiceNoTo')} htmlFor="ip-to">
-              <Input
-                id="ip-to"
-                value={refTo}
-                placeholder="0099"
-                onChange={(e) => setRefTo(e.target.value)}
-              />
-            </FormField>
-
-            <FormField label={t('reports.singleInvoice')} htmlFor="ip-single">
-              <Select
-                id="ip-single"
-                value={singleDocId}
-                onChange={(e) => setSingleDocId(e.target.value)}
-              >
-                <option value="">{t('reports.allMatchingInvoices')}</option>
-                {kindDocs.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.ref}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
+      <Panel
+        compact
+        title={t('reports.printInvoices')}
+        actions={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11.5px] text-muted">
+              <bdi dir="ltr">{matchedDocs.length}</bdi> {t('reports.matchingCount')}
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              disabled={matchedDocs.length === 0}
+              onClick={() => setBatchPreviewOpen(true)}
+            >
+              <Eye className="h-3.5 w-3.5" />
+              <span>{t('reports.previewBatch')}</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="primary"
+              disabled={matchedDocs.length === 0}
+              onClick={handlePrintBatch}
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>{t('reports.printPdf')}</span>
+            </Button>
           </div>
+        }
+        className="mb-0 flex min-h-0 flex-1 flex-col"
+        bodyClassName="flex min-h-0 flex-1 flex-col gap-2 p-2.5"
+      >
+        <div data-kb-nav="true" className="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <FormField compact label={t('reports.invoiceType')} htmlFor="ip-kind" className="w-[205px]">
+            <Select
+              id="ip-kind"
+              className={COMPACT_SELECT_CLASS}
+              value={docKind}
+              onChange={(e) => {
+                setDocKind(e.target.value as 'sale' | 'purchase' | 'sale_return' | 'purchase_return');
+                setRefFrom('');
+                setRefTo('');
+                setSingleDocId('');
+              }}
+            >
+              <option value="sale">{t('reports.salesInvoice')}</option>
+              <option value="purchase">{t('reports.purchaseBill')}</option>
+              <option value="sale_return">{t('cashMemo.saleReturn', { defaultValue: 'Sales Return' })}</option>
+              <option value="purchase_return">{t('cashMemo.purchaseReturn', { defaultValue: 'Purchase Return' })}</option>
+            </Select>
+          </FormField>
 
+          <FormField compact label={t('reports.paperSize')} htmlFor="ip-paper" className="w-[185px]">
+            <Select
+              id="ip-paper"
+              className={COMPACT_SELECT_CLASS}
+              value={paperSize}
+              onChange={(e) => setPaperSize(e.target.value as InvoicePrintFormat)}
+            >
+              <option value="80mm">{t('sale.thermalFormat')}</option>
+              <option value="A4">{t('sale.a4Format')}</option>
+              <option value="A5">{t('sale.a5Format')}</option>
+            </Select>
+          </FormField>
+
+          <FormField compact label={t('reports.copies')} htmlFor="ip-copies" className="w-[105px]">
+            <Select
+              id="ip-copies"
+              className={COMPACT_SELECT_CLASS}
+              value={String(copies)}
+              onChange={(e) => setCopies(Number(e.target.value))}
+            >
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+            </Select>
+          </FormField>
+
+          <FormField compact label={t('reports.invoiceNoFrom')} htmlFor="ip-from" className="w-[148px]">
+            <Input
+              id="ip-from"
+              className={COMPACT_INPUT_CLASS}
+              value={refFrom}
+              placeholder="0001"
+              onChange={(e) => setRefFrom(e.target.value)}
+            />
+          </FormField>
+
+          <FormField compact label={t('reports.invoiceNoTo')} htmlFor="ip-to" className="w-[142px]">
+            <Input
+              id="ip-to"
+              className={COMPACT_INPUT_CLASS}
+              value={refTo}
+              placeholder="0099"
+              onChange={(e) => setRefTo(e.target.value)}
+            />
+          </FormField>
+
+          <FormField compact label={t('reports.singleInvoice')} htmlFor="ip-single" className="min-w-[205px] flex-1 max-w-[280px]">
+            <Select
+              id="ip-single"
+              className={COMPACT_SELECT_CLASS}
+              value={singleDocId}
+              onChange={(e) => setSingleDocId(e.target.value)}
+            >
+              <option value="">{t('reports.allMatchingInvoices')}</option>
+              {kindDocs.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.ref}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+        </div>
+
+        <div className="shrink-0">
           <DateRangeFilter
+            compact
             from={from}
             to={to}
             search={search}
@@ -284,81 +330,66 @@ export function InvoicePrintPage() {
               setSingleDocId('');
             }}
           />
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              disabled={matchedDocs.length === 0}
-              onClick={() => setBatchPreviewOpen(true)}
-            >
-              <Eye className="h-4 w-4" />
-              <span>{t('reports.previewBatch')}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              disabled={matchedDocs.length === 0}
-              onClick={handlePrintBatch}
-            >
-              <Printer className="h-4 w-4" />
-              <span>{t('reports.printPdf')}</span>
-            </Button>
-            <span className="text-[12.5px] text-muted">
-              <bdi dir="ltr">{matchedDocs.length}</bdi> {t('reports.matchingCount')}
-            </span>
-          </div>
-
-          {loading ? (
-            <div className="py-10 text-center text-[13px] text-muted">{t('common.loading')}</div>
-          ) : (
-            <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
-              <table className="w-full border-collapse text-[12.5px]">
-                <thead>
-                  <tr className="bg-table-head text-table-head-text">
-                    <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('reports.sourceInvoiceRef')}</th>
-                    <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('common.date')}</th>
-                    <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('common.contact')}</th>
-                    <th className="num whitespace-nowrap px-3 py-2.5 text-end font-semibold">{t('reports.invoiceTotal')}</th>
-                    <th className="num whitespace-nowrap px-3 py-2.5 text-end font-semibold">{t('reports.outstanding')}</th>
-                    <th className="whitespace-nowrap px-3 py-2.5 text-center font-semibold">{t('common.actions')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {matchedDocs.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="px-3 py-6 text-center text-muted">
-                        {t('reports.noMatchingInvoices')}
-                      </td>
-                    </tr>
-                  ) : (
-                    matchedDocs.map((d) => {
-                      const c = contactById.get(d.contactId);
-                      const party = c
-                        ? isUrdu && c.nameUr
-                          ? c.nameUr
-                          : c.name
-                        : d.printName || t('sale.walkIn');
-                      return (
-                        <tr key={d.id} className="border-t border-line-soft even:bg-row-alt hover:bg-brand-tint/50">
-                          <td className="whitespace-nowrap px-3 py-2.5 font-medium text-ink"><bdi className="num-ltr">{d.ref}</bdi></td>
-                          <td className="num whitespace-nowrap px-3 py-2.5"><bdi dir="ltr">{d.date}</bdi></td>
-                          <td className="px-3 py-2.5">{party}</td>
-                          <td className="num whitespace-nowrap px-3 py-2.5 text-end"><bdi dir="ltr">{formatPaisa(d.totalPaisa)}</bdi></td>
-                          <td className="num whitespace-nowrap px-3 py-2.5 text-end"><bdi dir="ltr">{formatPaisa(getDocumentOpenPaisa(d))}</bdi></td>
-                          <td className="whitespace-nowrap px-3 py-2.5 text-center">
-                            <Button type="button" size="sm" onClick={() => setSinglePreviewDoc(d)}>
-                              {t('common.view')}
-                            </Button>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
         </div>
+
+        {loading ? (
+          <div className="py-10 text-center text-[13px] text-muted">{t('common.loading')}</div>
+        ) : (
+          <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
+            <table className="w-full border-collapse text-[12px]">
+              <thead>
+                <tr className="bg-table-head text-table-head-text">
+                  <th className="whitespace-nowrap px-2.5 text-start font-semibold">{t('reports.sourceInvoiceRef')}</th>
+                  <th className="whitespace-nowrap px-2.5 text-start font-semibold">{t('common.date')}</th>
+                  <th className="whitespace-nowrap px-2.5 text-start font-semibold">{t('common.contact')}</th>
+                  <th className="num whitespace-nowrap px-2.5 text-end font-semibold">{t('reports.invoiceTotal')}</th>
+                  <th className="num whitespace-nowrap px-2.5 text-end font-semibold">{t('reports.outstanding')}</th>
+                  <th className="whitespace-nowrap px-2.5 text-center font-semibold">{t('common.actions')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {matchedDocs.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-3 py-5 text-center text-muted">
+                      {t('reports.noMatchingInvoices')}
+                    </td>
+                  </tr>
+                ) : (
+                  docsPagination.pageRows.map((d) => {
+                    const c = contactById.get(d.contactId);
+                    const party = c
+                      ? isUrdu && c.nameUr
+                        ? c.nameUr
+                        : c.name
+                      : d.printName || t('sale.walkIn');
+                    return (
+                      <tr key={d.id} className="border-t border-line-soft even:bg-row-alt hover:bg-brand-tint/50">
+                        <td className="whitespace-nowrap px-2.5 font-medium text-ink"><bdi className="num-ltr">{d.ref}</bdi></td>
+                        <td className="num whitespace-nowrap px-2.5"><bdi dir="ltr">{d.date}</bdi></td>
+                        <td className="px-2.5">{party}</td>
+                        <td className="num whitespace-nowrap px-2.5 text-end"><bdi dir="ltr">{formatPaisa(d.totalPaisa)}</bdi></td>
+                        <td className="num whitespace-nowrap px-2.5 text-end"><bdi dir="ltr">{formatPaisa(getDocumentOpenPaisa(d))}</bdi></td>
+                        <td className="whitespace-nowrap px-2.5 text-center">
+                          <Button type="button" size="sm" onClick={() => setSinglePreviewDoc(d)}>
+                            {t('common.view')}
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {!loading ? (
+          <PaginationBar
+            page={docsPagination.page}
+            pageSize={docsPagination.pageSize}
+            totalCount={matchedDocs.length}
+            onPageChange={docsPagination.setPage}
+          />
+        ) : null}
       </Panel>
 
       <TradeDocumentModal

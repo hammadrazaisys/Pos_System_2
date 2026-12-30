@@ -12,7 +12,7 @@ import {
 import { useAppStore } from '@/store/useAppStore';
 
 export interface ReportExportBarProps {
-  buildPayload: () => ReportExportPayload;
+  buildPayload: () => ReportExportPayload | Promise<ReportExportPayload>;
   extraContentHtml?: () => string;
   disabled?: boolean;
 }
@@ -29,7 +29,7 @@ export function ReportExportBar({
   async function handleXlsx() {
     setBusy(true);
     try {
-      const payload = buildPayload();
+      const payload = await buildPayload();
       await exportReportXlsx({ ...payload, isRtl: i18n.language === 'ur' });
       showToast(t('reports.exportReady'), 'success');
     } catch (err) {
@@ -39,19 +39,23 @@ export function ReportExportBar({
     }
   }
 
-  function handleCsv() {
+  async function handleCsv() {
+    setBusy(true);
     try {
-      const payload = buildPayload();
+      const payload = await buildPayload();
       exportReportCsv({ ...payload, isRtl: i18n.language === 'ur' });
       showToast(t('reports.exportReady'), 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('common.error'), 'error');
+    } finally {
+      setBusy(false);
     }
   }
 
-  function handlePrint() {
+  async function handlePrint() {
+    setBusy(true);
     try {
-      const payload = buildPayload();
+      const payload = await buildPayload();
       const contentHtml = extraContentHtml
         ? extraContentHtml()
         : payload.sections.map(buildSimpleHtmlTable).join('');
@@ -65,6 +69,8 @@ export function ReportExportBar({
       });
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('common.error'), 'error');
+    } finally {
+      setBusy(false);
     }
   }
 

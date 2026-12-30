@@ -36,6 +36,8 @@ import { Select } from '@/components/ui/select';
 import { TradeDocumentModal } from '@/features/trade/TradeDocumentModal';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { COMPACT_INPUT_CLASS, COMPACT_SELECT_CLASS } from '@/hooks/useKeyboardFormNav';
+import { cn } from '@/lib/utils';
 
 export interface SaleReturnPageProps {
   mode: 'item' | 'invoice';
@@ -573,16 +575,27 @@ export function SaleReturnPage({ mode }: SaleReturnPageProps) {
   const title = mode === 'invoice' ? t('saleReturn.invoiceTitle') : t('saleReturn.itemTitle');
 
   return (
-    <div>
-      <PageHeader title={title} subtitle={t('saleReturn.subtitle')} />
+    <div className="flex flex-col lg:h-full lg:min-h-0">
+      <PageHeader compact title={title} subtitle={t('saleReturn.subtitle')} />
 
-      <Panel title={title} padded>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid gap-3.5 md:grid-cols-2 lg:grid-cols-4">
-            <FormField label={t('saleReturn.selectInvoice')} required className="lg:col-span-2">
-              <div className="flex items-center gap-2">
+      <Panel
+        compact
+        title={title}
+        className={cn(selectedDoc ? 'flex min-h-0 flex-col lg:max-h-[60%]' : 'shrink-0')}
+        bodyClassName={cn(selectedDoc ? 'flex min-h-0 flex-1 flex-col p-2.5' : 'p-2.5')}
+      >
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-2">
+          <div className="grid shrink-0 gap-2 md:grid-cols-2 lg:grid-cols-12">
+            <FormField
+              compact
+              label={t('saleReturn.selectInvoice')}
+              required
+              className="lg:col-span-6"
+            >
+              <div className="flex items-center gap-1.5">
                 <div className="min-w-0 flex-1">
                   <SearchCombobox
+                    className={COMPACT_INPUT_CLASS}
                     options={invoiceOptions}
                     value={selectedDocId}
                     onChange={handleSelectInvoice}
@@ -591,16 +604,17 @@ export function SaleReturnPage({ mode }: SaleReturnPageProps) {
                     ariaLabel={t('saleReturn.selectInvoice')}
                   />
                 </div>
-                <Button type="button" onClick={() => setBrowseOpen(true)}>
+                <Button type="button" size="sm" onClick={() => setBrowseOpen(true)}>
                   {t('saleReturn.browseInvoices')}
                 </Button>
               </div>
             </FormField>
 
-            <FormField label={t('saleReturn.customer')}>
+            <FormField compact label={t('saleReturn.customer')} className="lg:col-span-3">
               <Input
                 type="text"
                 readOnly
+                className={COMPACT_INPUT_CLASS}
                 value={
                   selectedDoc
                     ? selectedCustomer
@@ -613,20 +627,20 @@ export function SaleReturnPage({ mode }: SaleReturnPageProps) {
               />
             </FormField>
 
-            <FormField label={t('saleReturn.openAmount')}>
+            <FormField compact label={t('saleReturn.openAmount')} className="lg:col-span-3">
               <Input
                 type="text"
                 readOnly
                 dir="ltr"
                 value={selectedDoc ? formatPaisa(openReceivablePaisa) : '-'}
-                className="font-semibold text-navy"
+                className={cn(COMPACT_INPUT_CLASS, 'font-semibold text-navy')}
               />
             </FormField>
           </div>
 
           {selectedDoc ? (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-[11.5px]">
                 <span className="text-muted">
                   {t('saleReturn.invoiceDate')}: <bdi dir="ltr">{selectedDoc.date}</bdi> ·{' '}
                   {t('purchase.netTotal')}: <bdi dir="ltr">{formatPaisa(selectedDoc.totalPaisa)}</bdi>
@@ -640,18 +654,21 @@ export function SaleReturnPage({ mode }: SaleReturnPageProps) {
               </div>
 
               <EditableGrid
+                compact
+                fillHeight
                 columns={gridColumns}
                 rows={returnRows}
                 getRowKey={(row) => String(row.lineIndex)}
-                minHeightClass="min-h-[160px] max-h-[42vh]"
-                tableMinWidthClass="min-w-[820px]"
+                minHeightClass="min-h-[110px]"
+                tableMinWidthClass="min-w-[780px]"
               />
 
-              <div className="grid gap-4 lg:grid-cols-2">
-                <div className="space-y-3">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <FormField label={t('saleReturn.dispositionLabel')}>
+              <div className="grid shrink-0 gap-2 lg:grid-cols-12">
+                <div className="space-y-1.5 lg:col-span-8">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <FormField compact label={t('saleReturn.dispositionLabel')}>
                       <Select
+                        className={COMPACT_SELECT_CLASS}
                         value={disposition}
                         onChange={(e) =>
                           setDisposition(e.target.value as 'resellable' | 'damaged')
@@ -662,9 +679,10 @@ export function SaleReturnPage({ mode }: SaleReturnPageProps) {
                       </Select>
                     </FormField>
 
-                    <FormField label={t('purchaseReturn.reason')} required>
+                    <FormField compact label={t('purchaseReturn.reason')} required>
                       <Input
                         type="text"
+                        className={COMPACT_INPUT_CLASS}
                         value={reason}
                         onChange={(e) => {
                           setReason(e.target.value);
@@ -676,9 +694,10 @@ export function SaleReturnPage({ mode }: SaleReturnPageProps) {
                   </div>
 
                   {excessCreditPaisa > 0 ? (
-                    <div className="grid gap-3 rounded-[6px] border border-[#dce6f2] bg-[#f4f8fc] p-3 sm:grid-cols-2">
-                      <FormField label={t('saleReturn.refundModeLabel')}>
+                    <div className="grid gap-2 rounded-[6px] border border-[#dce6f2] bg-[#f4f8fc] p-2 sm:grid-cols-2">
+                      <FormField compact label={t('saleReturn.refundModeLabel')}>
                         <Select
+                          className={COMPACT_SELECT_CLASS}
                           value={isWalkInDoc ? 'account' : refundMode}
                           disabled={isWalkInDoc}
                           onChange={(e) =>
@@ -690,9 +709,10 @@ export function SaleReturnPage({ mode }: SaleReturnPageProps) {
                         </Select>
                       </FormField>
 
-                      {(isWalkInDoc || refundMode === 'account') ? (
-                        <FormField label={t('saleReturn.refundAccount')} required>
+                      {isWalkInDoc || refundMode === 'account' ? (
+                        <FormField compact label={t('saleReturn.refundAccount')} required>
                           <Select
+                            className={COMPACT_SELECT_CLASS}
                             value={refundAccountCode}
                             onChange={(e) => setRefundAccountCode(e.target.value)}
                           >
@@ -709,49 +729,70 @@ export function SaleReturnPage({ mode }: SaleReturnPageProps) {
                   ) : null}
                 </div>
 
-                <div className="space-y-2 rounded-[7px] border border-line bg-brand-tint p-3.5 text-[13px] tabular-nums">
-                  <div className="flex justify-between">
-                    <span className="text-muted">{t('saleReturn.returnTotal')}</span>
-                    <span className="num font-semibold text-navy">
-                      <bdi dir="ltr">{formatPaisa(totalReturnPaisa)}</bdi>
-                    </span>
+                <div className="flex flex-col justify-between gap-1.5 rounded-[6px] border border-line bg-brand-tint px-2.5 py-2 text-[11.5px] tabular-nums lg:col-span-4">
+                  <div className="space-y-0.5">
+                    <div className="flex justify-between">
+                      <span className="text-muted">{t('saleReturn.returnTotal')}</span>
+                      <span className="num font-semibold text-navy">
+                        <bdi dir="ltr">{formatPaisa(totalReturnPaisa)}</bdi>
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted">{t('saleReturn.arReduced')}</span>
+                      <span className="num">
+                        <bdi dir="ltr">{formatPaisa(arReducedPaisa)}</bdi>
+                      </span>
+                    </div>
+                    <div className="flex justify-between border-t border-line pt-1 font-semibold text-brand">
+                      <span>{t('saleReturn.excessCredit')}</span>
+                      <span className="num">
+                        <bdi dir="ltr">{formatPaisa(excessCreditPaisa)}</bdi>
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted">{t('saleReturn.arReduced')}</span>
-                    <span className="num">
-                      <bdi dir="ltr">{formatPaisa(arReducedPaisa)}</bdi>
-                    </span>
-                  </div>
-                  <div className="flex justify-between border-t border-line pt-2 font-semibold text-brand">
-                    <span>{t('saleReturn.excessCredit')}</span>
-                    <span className="num">
-                      <bdi dir="ltr">{formatPaisa(excessCreditPaisa)}</bdi>
-                    </span>
+                  <div className="flex items-center justify-end pt-1">
+                    <Button type="submit" size="sm" variant="primary" disabled={submitting}>
+                      {t('saleReturn.saveReturn')}
+                    </Button>
                   </div>
                 </div>
               </div>
             </>
-          ) : null}
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-muted">
+              <span>{t('saleReturn.selectInvoicePlaceholder')}</span>
+              <Button type="submit" size="sm" variant="primary" disabled={submitting || !selectedDoc}>
+                {t('saleReturn.saveReturn')}
+              </Button>
+            </div>
+          )}
 
           {formError ? (
             <div
               role="alert"
-              className="rounded-[5px] border border-[#f5c2c7] bg-[#fef2f2] px-3 py-2 text-[12.5px] text-danger"
+              className="shrink-0 rounded-[5px] border border-[#f5c2c7] bg-[#fef2f2] px-2.5 py-1.5 text-[12px] text-danger"
             >
               {formError}
             </div>
           ) : null}
-
-          <div>
-            <Button type="submit" variant="primary" disabled={submitting || !selectedDoc}>
-              {t('saleReturn.saveReturn')}
-            </Button>
-          </div>
         </form>
       </Panel>
 
-      <Panel title={t('saleReturn.historyTitle')}>
+      <Panel
+        compact
+        title={t('saleReturn.historyTitle')}
+        actions={
+          <span className="num text-[11px] font-medium text-muted">
+            {returnRegister.length}
+          </span>
+        }
+        className="mb-0 flex min-h-0 flex-1 flex-col"
+        bodyClassName="flex min-h-0 flex-1 flex-col p-2.5"
+      >
         <DataTable
+          compact
+          stickyHeader
+          fillHeight
           columns={registerColumns}
           rows={returnRegister}
           getRowKey={(r) => r.id}
@@ -768,25 +809,27 @@ export function SaleReturnPage({ mode }: SaleReturnPageProps) {
             <div className="grid gap-2 sm:grid-cols-4">
               <Input
                 type="text"
-                className="sm:col-span-2"
+                className={cn(COMPACT_INPUT_CLASS, 'sm:col-span-2')}
                 value={browseSearch}
                 onChange={(e) => setBrowseSearch(e.target.value)}
                 placeholder={t('saleReturn.selectInvoicePlaceholder')}
               />
               <Input
                 type="date"
+                className={COMPACT_INPUT_CLASS}
                 aria-label={t('common.from')}
                 value={browseFromDate}
                 onChange={(e) => setBrowseFromDate(e.target.value)}
               />
               <Input
                 type="date"
+                className={COMPACT_INPUT_CLASS}
                 aria-label={t('common.to')}
                 value={browseToDate}
                 onChange={(e) => setBrowseToDate(e.target.value)}
               />
               <Select
-                className="sm:col-span-2"
+                className={cn(COMPACT_SELECT_CLASS, 'sm:col-span-2')}
                 aria-label={t('saleReturn.customer')}
                 value={browseContactId}
                 onChange={(e) => setBrowseContactId(e.target.value)}
@@ -800,14 +843,24 @@ export function SaleReturnPage({ mode }: SaleReturnPageProps) {
               </Select>
             </div>
             <div className="thin-scroll max-h-[52vh] overflow-auto rounded-[6px] border border-line">
-              <table className="w-full border-collapse text-[12.5px]">
+              <table className="w-full border-collapse text-[12px]">
                 <thead>
                   <tr className="border-b border-line bg-table-head text-table-head-text">
-                    <th className="px-3 py-2.5 text-start">{t('purchase.invoiceNo')}</th>
-                    <th className="px-3 py-2.5 text-start">{t('saleReturn.invoiceDate')}</th>
-                    <th className="px-3 py-2.5 text-start">{t('saleReturn.customer')}</th>
-                    <th className="num px-3 py-2.5 text-end">{t('common.total')}</th>
-                    <th className="num px-3 py-2.5 text-end">{t('purchase.due')}</th>
+                    <th className="sticky top-0 z-10 bg-table-head px-2.5 py-2 text-start">
+                      {t('purchase.invoiceNo')}
+                    </th>
+                    <th className="sticky top-0 z-10 bg-table-head px-2.5 py-2 text-start">
+                      {t('saleReturn.invoiceDate')}
+                    </th>
+                    <th className="sticky top-0 z-10 bg-table-head px-2.5 py-2 text-start">
+                      {t('saleReturn.customer')}
+                    </th>
+                    <th className="num sticky top-0 z-10 bg-table-head px-2.5 py-2 text-end">
+                      {t('common.total')}
+                    </th>
+                    <th className="num sticky top-0 z-10 bg-table-head px-2.5 py-2 text-end">
+                      {t('purchase.due')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

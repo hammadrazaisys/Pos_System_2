@@ -32,6 +32,7 @@ import { EditableGrid, type EditableGridColumn } from '@/components/common/Edita
 import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 import { DateRangeFilter } from '@/components/common/DateRangeFilter';
 import { SearchCombobox, type ComboboxOption } from '@/components/ui/combobox';
+import { COMPACT_INPUT_CLASS, COMPACT_SELECT_CLASS } from '@/hooks/useKeyboardFormNav';
 import {
   Dialog,
   DialogBody,
@@ -782,15 +783,17 @@ export function PaymentsPage({ routeKind }: PaymentsPageProps) {
   ];
 
   return (
-    <div>
+    <div className="flex flex-col lg:h-full lg:min-h-0">
       <PageHeader
+        compact
         title={t(TITLE_KEY_BY_KIND[routeKind])}
         subtitle={t('payments.subtitle')}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {routeKind === 'staffPay' ? (
               <Button
                 type="button"
+                size="sm"
                 onClick={() => {
                   const firstEmp = employees.find((e) => e.active);
                   setAccrualEmpId(firstEmp?.id ?? '');
@@ -807,6 +810,7 @@ export function PaymentsPage({ routeKind }: PaymentsPageProps) {
             {routeKind === 'partyReceipt' || routeKind === 'partyPayment' ? (
               <Button
                 type="button"
+                size="sm"
                 onClick={() => {
                   const firstParty = contacts.find((c) => c.active && c.isCustomer && c.isSupplier);
                   setSetoffContactId(firstParty?.id ?? '');
@@ -824,20 +828,27 @@ export function PaymentsPage({ routeKind }: PaymentsPageProps) {
         }
       />
 
-      <Panel title={t(TITLE_KEY_BY_KIND[routeKind])} padded>
-        <form onSubmit={handleSaveBatch} className="space-y-4">
-          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-            <FormField label={t('payments.date')} required>
+      <Panel
+        compact
+        title={t(TITLE_KEY_BY_KIND[routeKind])}
+        className="flex min-h-0 flex-col lg:max-h-[54%]"
+        bodyClassName="flex min-h-0 flex-1 flex-col p-2.5"
+      >
+        <form onSubmit={handleSaveBatch} className="flex min-h-0 flex-1 flex-col gap-2">
+          <div className="grid shrink-0 items-end gap-2 sm:grid-cols-2 lg:grid-cols-12">
+            <FormField compact label={t('payments.date')} required className="lg:col-span-3">
               <Input
                 type="date"
                 max={businessDate}
+                className={COMPACT_INPUT_CLASS}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
               />
             </FormField>
 
-            <FormField label={t('payments.paymentAccount')} required>
+            <FormField compact label={t('payments.paymentAccount')} required className="lg:col-span-5">
               <Select
+                className={COMPACT_SELECT_CLASS}
                 value={paymentAccountCode}
                 onChange={(e) => setPaymentAccountCode(e.target.value)}
               >
@@ -848,9 +859,27 @@ export function PaymentsPage({ routeKind }: PaymentsPageProps) {
                 ))}
               </Select>
             </FormField>
+
+            <div className="flex flex-wrap items-center justify-end gap-1.5 sm:col-span-2 lg:col-span-4">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setRows([makeEmptyRow(routeKind)]);
+                  setFormError('');
+                }}
+              >
+                {t('payments.newBatch')}
+              </Button>
+              <Button type="submit" size="sm" variant="primary" disabled={submitting}>
+                {t('payments.saveBatch')}
+              </Button>
+            </div>
           </div>
 
           <EditableGrid
+            compact
+            fillHeight
             columns={gridColumns}
             rows={rows}
             getRowKey={(r) => r.rowKey}
@@ -863,44 +892,44 @@ export function PaymentsPage({ routeKind }: PaymentsPageProps) {
             }
             addRowLabel={t('common.addRow')}
             removeRowLabel={t('common.remove')}
-            minHeightClass="min-h-[200px] max-h-[45vh]"
-            tableMinWidthClass="min-w-[880px]"
+            minHeightClass="min-h-[110px]"
+            tableMinWidthClass="min-w-[820px]"
           />
 
           {formError ? (
             <div
               role="alert"
-              className="rounded-[5px] border border-[#f5c2c7] bg-[#fef2f2] px-3 py-2 text-[12.5px] text-danger"
+              className="shrink-0 rounded-[5px] border border-[#f5c2c7] bg-[#fef2f2] px-2.5 py-1.5 text-[12px] text-danger"
             >
               {formError}
             </div>
           ) : null}
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" variant="primary" disabled={submitting}>
-              {t('payments.saveBatch')}
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                setRows([makeEmptyRow(routeKind)]);
-                setFormError('');
-              }}
-            >
-              {t('payments.newBatch')}
-            </Button>
-          </div>
         </form>
       </Panel>
 
-      <Panel title={t('payments.historyTitle')}>
+      <Panel
+        compact
+        title={t('payments.historyTitle')}
+        actions={
+          <span className="num text-[11px] font-medium text-muted">
+            {filteredHistory.length}
+          </span>
+        }
+        className="mb-0 flex min-h-0 flex-1 flex-col"
+        bodyClassName="flex min-h-0 flex-1 flex-col p-2.5"
+      >
         <DataTable
+          compact
+          stickyHeader
+          fillHeight
           columns={historyColumns}
           rows={filteredHistory}
           getRowKey={(j) => j.id}
           emptyText={t('common.noRecords')}
+          paginationResetKey={`${routeKind}|${histFrom}|${histTo}|${histSearch}`}
           toolbar={
             <DateRangeFilter
+              compact
               from={histFrom}
               to={histTo}
               search={histSearch}
@@ -927,9 +956,10 @@ export function PaymentsPage({ routeKind }: PaymentsPageProps) {
             <DialogTitle>{t('payments.accrueSalaryTitle')}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handlePostSalaryAccrual}>
-            <DialogBody className="space-y-3">
-              <FormField label={t('payments.staffCol')} required>
+            <DialogBody className="space-y-2.5">
+              <FormField compact label={t('payments.staffCol')} required>
                 <Select
+                  className={COMPACT_SELECT_CLASS}
                   value={accrualEmpId}
                   onChange={(e) => {
                     const nextId = e.target.value;
@@ -948,30 +978,33 @@ export function PaymentsPage({ routeKind }: PaymentsPageProps) {
                 </Select>
               </FormField>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <FormField label={t('payments.date')} required>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <FormField compact label={t('payments.date')} required>
                   <Input
                     type="date"
                     max={businessDate}
+                    className={COMPACT_INPUT_CLASS}
                     value={accrualDate}
                     onChange={(e) => setAccrualDate(e.target.value)}
                   />
                 </FormField>
-                <FormField label={t('payments.salaryAmount')} required>
+                <FormField compact label={t('payments.salaryAmount')} required>
                   <Input
                     type="number"
                     dir="ltr"
                     min="0.01"
                     step="0.01"
+                    className={COMPACT_INPUT_CLASS}
                     value={accrualAmount}
                     onChange={(e) => setAccrualAmount(e.target.value)}
                   />
                 </FormField>
               </div>
 
-              <FormField label={t('payments.narrationCol')}>
+              <FormField compact label={t('payments.narrationCol')}>
                 <Input
                   type="text"
+                  className={COMPACT_INPUT_CLASS}
                   value={accrualNote}
                   onChange={(e) => setAccrualNote(e.target.value)}
                   placeholder={t('payments.narrationCol')}
@@ -988,10 +1021,10 @@ export function PaymentsPage({ routeKind }: PaymentsPageProps) {
               ) : null}
             </DialogBody>
             <DialogFooter>
-              <Button type="button" onClick={() => setAccrualModalOpen(false)}>
+              <Button type="button" size="sm" onClick={() => setAccrualModalOpen(false)}>
                 {t('common.cancel')}
               </Button>
-              <Button type="submit" variant="primary" disabled={accrualSubmitting}>
+              <Button type="submit" size="sm" variant="primary" disabled={accrualSubmitting}>
                 {t('payments.postAccrual')}
               </Button>
             </DialogFooter>
@@ -1005,13 +1038,14 @@ export function PaymentsPage({ routeKind }: PaymentsPageProps) {
             <DialogTitle>{t('payments.partySetoffTitle')}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handlePostPartySetoff}>
-            <DialogBody className="space-y-3">
-              <div className="rounded-[6px] border border-[#dce6f2] bg-[#f4f8fc] px-3 py-2 text-[12px] text-navy">
+            <DialogBody className="space-y-2.5">
+              <div className="rounded-[6px] border border-[#dce6f2] bg-[#f4f8fc] px-2.5 py-1.5 text-[11.5px] text-navy">
                 {t('payments.setoffCallout')}
               </div>
 
-              <FormField label={t('payments.partyCol')} required>
+              <FormField compact label={t('payments.partyCol')} required>
                 <SearchCombobox
+                  className={COMPACT_INPUT_CLASS}
                   options={targetOptions}
                   value={setoffContactId}
                   onChange={(val) => {
@@ -1025,21 +1059,21 @@ export function PaymentsPage({ routeKind }: PaymentsPageProps) {
               </FormField>
 
               {selectedSetoffBalances ? (
-                <div className="grid grid-cols-3 gap-2 rounded-[6px] border border-line bg-brand-tint p-2.5 text-[12px]">
+                <div className="grid grid-cols-3 gap-2 rounded-[6px] border border-line bg-brand-tint p-2 text-[11.5px]">
                   <div>
-                    <div className="text-[11px] text-muted">{t('payments.receivableSide')}</div>
+                    <div className="text-[10.5px] text-muted">{t('payments.receivableSide')}</div>
                     <div className="num font-semibold text-navy">
                       <bdi dir="ltr">{formatPaisa(selectedSetoffBalances.receivableArPaisa)}</bdi>
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-muted">{t('payments.payableSide')}</div>
+                    <div className="text-[10.5px] text-muted">{t('payments.payableSide')}</div>
                     <div className="num font-semibold text-navy">
                       <bdi dir="ltr">{formatPaisa(selectedSetoffBalances.payableApPaisa)}</bdi>
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-muted">{t('payments.maxSetoff')}</div>
+                    <div className="text-[10.5px] text-muted">{t('payments.maxSetoff')}</div>
                     <div className="num font-semibold text-brand">
                       <bdi dir="ltr">{formatPaisa(maxSetoffPaisa)}</bdi>
                     </div>
@@ -1047,30 +1081,33 @@ export function PaymentsPage({ routeKind }: PaymentsPageProps) {
                 </div>
               ) : null}
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <FormField label={t('payments.date')} required>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <FormField compact label={t('payments.date')} required>
                   <Input
                     type="date"
                     max={businessDate}
+                    className={COMPACT_INPUT_CLASS}
                     value={setoffDate}
                     onChange={(e) => setSetoffDate(e.target.value)}
                   />
                 </FormField>
-                <FormField label={t('payments.setoffAmount')} required>
+                <FormField compact label={t('payments.setoffAmount')} required>
                   <Input
                     type="number"
                     dir="ltr"
                     min="0.01"
                     step="0.01"
+                    className={COMPACT_INPUT_CLASS}
                     value={setoffAmount}
                     onChange={(e) => setSetoffAmount(e.target.value)}
                   />
                 </FormField>
               </div>
 
-              <FormField label={t('payments.narrationCol')}>
+              <FormField compact label={t('payments.narrationCol')}>
                 <Input
                   type="text"
+                  className={COMPACT_INPUT_CLASS}
                   value={setoffNote}
                   onChange={(e) => setSetoffNote(e.target.value)}
                   placeholder={t('payments.narrationCol')}
@@ -1087,10 +1124,10 @@ export function PaymentsPage({ routeKind }: PaymentsPageProps) {
               ) : null}
             </DialogBody>
             <DialogFooter>
-              <Button type="button" onClick={() => setSetoffModalOpen(false)}>
+              <Button type="button" size="sm" onClick={() => setSetoffModalOpen(false)}>
                 {t('common.cancel')}
               </Button>
-              <Button type="submit" variant="primary" disabled={setoffSubmitting}>
+              <Button type="submit" size="sm" variant="primary" disabled={setoffSubmitting}>
                 {t('payments.postSetoff')}
               </Button>
             </DialogFooter>

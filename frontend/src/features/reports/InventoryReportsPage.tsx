@@ -15,10 +15,12 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { Panel } from '@/components/common/Panel';
 import { DateRangeFilter } from '@/components/common/DateRangeFilter';
 import { ReportExportBar } from '@/components/common/ReportExportBar';
+import { PaginationBar, useClientPagination } from '@/components/common/PaginationBar';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
+import { COMPACT_INPUT_CLASS, COMPACT_SELECT_CLASS } from '@/hooks/useKeyboardFormNav';
 
 export interface InventoryReportsPageProps {
   kind: 'stockReport' | 'productLedger' | 'productList';
@@ -205,6 +207,19 @@ export function InventoryReportsPage({ kind }: InventoryReportsPageProps) {
       rows,
     };
   }, [ledgerReport, invalidDateRange, search]);
+
+  const stockPagination = useClientPagination(
+    stockRows,
+    `${kind}|${to}|${search}|${productFilter}`,
+  );
+  const productListPagination = useClientPagination(
+    filteredProducts,
+    `productList|${search}|${productFilter}`,
+  );
+  const productLedgerPagination = useClientPagination(
+    productLedgerData.rows,
+    `${selectedProductId ?? ''}|${from}|${to}|${search}`,
+  );
 
   const routeKey =
     kind === 'stockReport'
@@ -406,8 +421,9 @@ export function InventoryReportsPage({ kind }: InventoryReportsPageProps) {
   }
 
   return (
-    <div>
+    <div className="flex flex-col lg:h-full lg:min-h-0">
       <PageHeader
+        compact
         title={title}
         subtitle={
           kind === 'stockReport'
@@ -417,7 +433,7 @@ export function InventoryReportsPage({ kind }: InventoryReportsPageProps) {
               : t('reports.readOnlyLedgerSubtitle')
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {kind === 'productLedger' && selectedProduct ? (
               <Button type="button" size="sm" onClick={backToDirectory}>
                 {t('reports.backToList')}
@@ -429,18 +445,21 @@ export function InventoryReportsPage({ kind }: InventoryReportsPageProps) {
       />
 
       <Panel
+        compact
         title={
           selectedProduct
             ? `${selectedProduct.sku} · ${isUrdu && selectedProduct.nameUr ? selectedProduct.nameUr : selectedProduct.name}`
             : title
         }
+        className="mb-0 flex min-h-0 flex-1 flex-col"
+        bodyClassName="flex min-h-0 flex-1 flex-col gap-2 p-2.5"
       >
-        <div className="space-y-4">
+        <div className="shrink-0">
           {kind === 'productList' ? (
-            <div className="flex flex-wrap items-end gap-4">
-              <div className="grid min-w-[200px] gap-1.5">
-                <Label>{t('products.title')}</Label>
-                <Select value={productFilter} onChange={(e) => setProductFilter(e.target.value)}>
+            <div data-kb-nav="true" className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+              <div className="flex items-center gap-1.5">
+                <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('products.title')}</Label>
+                <Select className={`${COMPACT_SELECT_CLASS} min-w-[160px] max-w-[230px]`} value={productFilter} onChange={(e) => setProductFilter(e.target.value)}>
                   <option value="">{t('reports.allProducts')}</option>
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -449,17 +468,19 @@ export function InventoryReportsPage({ kind }: InventoryReportsPageProps) {
                   ))}
                 </Select>
               </div>
-              <div className="grid w-full min-w-[200px] sm:w-[250px] gap-1.5">
-                <Label>{t('common.search')}</Label>
+              <div className="flex min-w-[170px] flex-1 items-center gap-1.5 sm:max-w-[260px]">
+                <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('common.search')}</Label>
                 <Input
+                  className={COMPACT_INPUT_CLASS}
                   value={search}
                   placeholder={t('common.searchPlaceholder')}
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <Button
                   type="button"
+                  size="sm"
                   onClick={() => {
                     setSearch('');
                     setProductFilter('');
@@ -471,6 +492,7 @@ export function InventoryReportsPage({ kind }: InventoryReportsPageProps) {
             </div>
           ) : (
             <DateRangeFilter
+              compact
               from={from}
               to={to}
               search={search}
@@ -490,9 +512,9 @@ export function InventoryReportsPage({ kind }: InventoryReportsPageProps) {
               }}
               extraControls={
                 !selectedProduct ? (
-                  <div className="grid min-w-[200px] gap-1.5">
-                    <Label>{t('products.title')}</Label>
-                    <Select value={productFilter} onChange={(e) => setProductFilter(e.target.value)}>
+                  <div className="flex items-center gap-1.5">
+                    <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('products.title')}</Label>
+                    <Select className={`${COMPACT_SELECT_CLASS} min-w-[160px] max-w-[230px]`} value={productFilter} onChange={(e) => setProductFilter(e.target.value)}>
                       <option value="">{t('reports.allProducts')}</option>
                       {products.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -505,15 +527,16 @@ export function InventoryReportsPage({ kind }: InventoryReportsPageProps) {
               }
             />
           )}
+        </div>
 
-          {invalidDateRange ? (
-            <div className="rounded-[6px] border border-danger/30 bg-[#fef2f2] p-3 text-[13px] font-medium text-danger">
-              {t('reports.invalidDateRange')}
-            </div>
-          ) : loading ? (
-            <div className="py-10 text-center text-[13px] text-muted">{t('common.loading')}</div>
-          ) : kind === 'stockReport' ? (
-            <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
+        {invalidDateRange ? (
+          <div className="rounded-[6px] border border-danger/30 bg-[#fef2f2] p-2.5 text-[12.5px] font-medium text-danger">
+            {t('reports.invalidDateRange')}
+          </div>
+        ) : loading ? (
+          <div className="py-10 text-center text-[13px] text-muted">{t('common.loading')}</div>
+        ) : kind === 'stockReport' ? (
+          <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
               <table className="w-full border-collapse text-[12.5px]">
                 <thead>
                   <tr className="bg-table-head text-table-head-text">
@@ -528,7 +551,7 @@ export function InventoryReportsPage({ kind }: InventoryReportsPageProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {stockRows.map((r) => (
+                  {stockPagination.pageRows.map((r) => (
                     <tr key={r.product.id} className="border-t border-line-soft even:bg-row-alt hover:bg-brand-tint/50">
                       <td className="whitespace-nowrap px-3 py-2.5 font-medium text-ink"><bdi className="num-ltr">{r.product.sku}</bdi></td>
                       <td className="px-3 py-2.5">{isUrdu && r.product.nameUr ? r.product.nameUr : r.product.name}</td>
@@ -561,7 +584,7 @@ export function InventoryReportsPage({ kind }: InventoryReportsPageProps) {
               </table>
             </div>
           ) : kind === 'productList' ? (
-            <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
+            <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
               <table className="w-full border-collapse text-[12.5px]">
                 <thead>
                   <tr className="bg-table-head text-table-head-text">
@@ -576,7 +599,7 @@ export function InventoryReportsPage({ kind }: InventoryReportsPageProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredProducts.map((p) => (
+                  {productListPagination.pageRows.map((p) => (
                     <tr key={p.id} className="border-t border-line-soft even:bg-row-alt hover:bg-brand-tint/50">
                       <td className="whitespace-nowrap px-3 py-2.5 font-medium text-ink"><bdi className="num-ltr">{p.sku}</bdi></td>
                       <td className="px-3 py-2.5">{isUrdu && p.nameUr ? p.nameUr : p.name}</td>
@@ -602,7 +625,7 @@ export function InventoryReportsPage({ kind }: InventoryReportsPageProps) {
               </table>
             </div>
           ) : !selectedProduct ? (
-            <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
+            <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
               <table className="w-full border-collapse text-[12.5px]">
                 <thead>
                   <tr className="bg-table-head text-table-head-text">
@@ -615,7 +638,7 @@ export function InventoryReportsPage({ kind }: InventoryReportsPageProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {stockRows.map((r) => (
+                  {stockPagination.pageRows.map((r) => (
                     <tr key={r.product.id} className="border-t border-line-soft even:bg-row-alt hover:bg-brand-tint/50">
                       <td className="whitespace-nowrap px-3 py-2.5 font-medium text-ink"><bdi className="num-ltr">{r.product.sku}</bdi></td>
                       <td className="px-3 py-2.5">{isUrdu && r.product.nameUr ? r.product.nameUr : r.product.name}</td>
@@ -640,7 +663,7 @@ export function InventoryReportsPage({ kind }: InventoryReportsPageProps) {
               </table>
             </div>
           ) : (
-            <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
+            <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
               <table className="w-full border-collapse text-[12.5px]">
                 <thead>
                   <tr className="bg-table-head text-table-head-text">
@@ -656,14 +679,25 @@ export function InventoryReportsPage({ kind }: InventoryReportsPageProps) {
                 <tbody>
                   <tr className="border-t border-line-soft bg-brand-tint/60 font-medium text-ink">
                     <td className="px-3 py-2.5">—</td>
-                    <td className="px-3 py-2.5">{t('accounts.balanceForward')}</td>
+                    <td className="px-3 py-2.5">
+                      {productLedgerPagination.startIndex === 0
+                        ? t('accounts.balanceForward')
+                        : t('pagination.broughtForward', 'Brought forward (prior page)')}
+                    </td>
                     <td className="px-3 py-2.5">—</td>
                     <td className="whitespace-nowrap px-3 py-2.5">{selectedProduct.unit}</td>
                     <td className="num whitespace-nowrap px-3 py-2.5 text-end"><bdi dir="ltr">0</bdi></td>
                     <td className="num whitespace-nowrap px-3 py-2.5 text-end"><bdi dir="ltr">0</bdi></td>
-                    <td className="num whitespace-nowrap px-3 py-2.5 text-end"><bdi dir="ltr">{productLedgerData.openingQty}</bdi></td>
+                    <td className="num whitespace-nowrap px-3 py-2.5 text-end">
+                      <bdi dir="ltr">
+                        {productLedgerPagination.startIndex === 0
+                          ? productLedgerData.openingQty
+                          : productLedgerData.rows[productLedgerPagination.startIndex - 1]?.balanceQty ??
+                            productLedgerData.openingQty}
+                      </bdi>
+                    </td>
                   </tr>
-                  {productLedgerData.rows.map((r) => (
+                  {productLedgerPagination.pageRows.map((r) => (
                     <tr key={r.id} className="border-t border-line-soft even:bg-row-alt hover:bg-brand-tint/50">
                       <td className="num whitespace-nowrap px-3 py-2.5"><bdi dir="ltr">{r.date}</bdi></td>
                       <td className="px-3 py-2.5">{r.reason}</td>
@@ -687,7 +721,30 @@ export function InventoryReportsPage({ kind }: InventoryReportsPageProps) {
               </table>
             </div>
           )}
-        </div>
+        {!invalidDateRange && !loading ? (
+          kind === 'stockReport' || (kind === 'productLedger' && !selectedProduct) ? (
+            <PaginationBar
+              page={stockPagination.page}
+              pageSize={stockPagination.pageSize}
+              totalCount={stockRows.length}
+              onPageChange={stockPagination.setPage}
+            />
+          ) : kind === 'productList' ? (
+            <PaginationBar
+              page={productListPagination.page}
+              pageSize={productListPagination.pageSize}
+              totalCount={filteredProducts.length}
+              onPageChange={productListPagination.setPage}
+            />
+          ) : (
+            <PaginationBar
+              page={productLedgerPagination.page}
+              pageSize={productLedgerPagination.pageSize}
+              totalCount={productLedgerData.rows.length}
+              onPageChange={productLedgerPagination.setPage}
+            />
+          )
+        ) : null}
       </Panel>
     </div>
   );

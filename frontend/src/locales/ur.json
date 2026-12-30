@@ -298,6 +298,18 @@
     "savedSuccess": "کامیابی سے محفوظ ہو گیا۔",
     "error": "ایک خرابی پیش آئی۔"
   },
+  "pagination": {
+    "label": "ٹیبل صفحات",
+    "showingPrefix": "دکھایا جا رہا ہے",
+    "showingEmpty": "0 میں سے 0",
+    "of": "از",
+    "pagePrefix": "صفحہ",
+    "previous": "پچھلا",
+    "next": "اگلا",
+    "previousPage": "پچھلا صفحہ",
+    "nextPage": "اگلا صفحہ",
+    "broughtForward": "سابقہ صفحہ سے بیلنس"
+  },
   "validation": {
     "usernameRequired": "صارف کا نام درج کریں",
     "passwordRequired": "پاس ورڈ درج کریں",

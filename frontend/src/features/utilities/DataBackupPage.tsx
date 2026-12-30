@@ -12,6 +12,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { Panel } from '@/components/common/Panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { PaginationBar, useClientPagination } from '@/components/common/PaginationBar';
 import {
   Dialog,
   DialogBody,
@@ -55,6 +56,7 @@ export function DataBackupPage() {
   const tz = resolveTimezone(settings?.timezone);
 
   const [history, setHistory] = React.useState<DemoBackupMeta[]>([]);
+  const historyPagination = useClientPagination(history, 'backups');
   const [autoBackupEnabled, setAutoBackupEnabled] = React.useState(true);
   const [lastSavedAt, setLastSavedAt] = React.useState('');
   const [storagePaths, setStoragePaths] = React.useState<{ db: string; backups: string }>({
@@ -320,252 +322,275 @@ export function DataBackupPage() {
   const lastBackup = history.find((b) => b.status !== 'FAILED') ?? null;
 
   return (
-    <div className="space-y-4">
-      <PageHeader title={t('routes.backup')} subtitle={t('routeSummaries.backup')} />
+    <div className="flex flex-col lg:h-full lg:min-h-0">
+      <PageHeader compact title={t('routes.backup')} subtitle={t('routeSummaries.backup')} />
 
-      <Panel title={t('utilities.databaseBackupRestore')} padded>
-        <div className="space-y-4">
-          <div className="grid gap-3 rounded-[7px] border border-line bg-brand-tint p-3.5 text-[12.5px] md:grid-cols-2">
-            <div>
-              <div className="text-[11px] text-muted">{t('utilities.liveStorageDemo')}</div>
-              <div className="font-semibold text-navy">
-                {storageBackend === 'sqlite'
-                  ? t('utilities.localSqliteDatabase')
-                  : storageBackend === 'indexeddb'
-                    ? t('utilities.localBrowserIndexedDb')
-                    : t('utilities.memoryFallbackStorage')}
-              </div>
-              <div className="text-[11.5px] text-muted">
-                {t('utilities.lastSaved')}:{' '}
-                <bdi dir="ltr">
-                  {lastSavedAt ? formatLocalDateTime(tz, new Date(lastSavedAt)) : '—'}
-                </bdi>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <div className="text-[11px] text-muted">{t('utilities.backupFolderDemo')}</div>
-                <div className="flex flex-wrap items-center gap-2 font-semibold text-navy">
-                  <span>
-                    {destStatus
-                      ? destStatus.configuredPath ?? t('utilities.noExternalDestination')
-                      : folderHandle?.name ?? t('utilities.browserArchiveDownloads')}
-                  </span>
-                  {destStatus ? (
-                    <Badge variant={destStatus.available && destStatus.writable ? 'paid' : 'due'}>
-                      {destStatus.available && destStatus.writable
-                        ? t('utilities.destinationAvailable')
-                        : t('utilities.destinationUnavailable')}
-                    </Badge>
-                  ) : null}
+      <div className="grid min-h-0 flex-1 gap-2 lg:grid-cols-[1fr_1.15fr]">
+        <div className="flex min-h-0 flex-col gap-2">
+          <Panel compact title={t('utilities.databaseBackupRestore')} className="mb-0 shrink-0">
+            <div className="space-y-2.5">
+              <div className="grid gap-2 rounded-[6px] border border-line bg-brand-tint p-2.5 text-[12px] md:grid-cols-2">
+                <div>
+                  <div className="text-[10.5px] text-muted">{t('utilities.liveStorageDemo')}</div>
+                  <div className="font-semibold text-navy">
+                    {storageBackend === 'sqlite'
+                      ? t('utilities.localSqliteDatabase')
+                      : storageBackend === 'indexeddb'
+                        ? t('utilities.localBrowserIndexedDb')
+                        : t('utilities.memoryFallbackStorage')}
+                  </div>
+                  <div className="text-[11px] text-muted">
+                    {t('utilities.lastSaved')}:{' '}
+                    <bdi dir="ltr">
+                      {lastSavedAt ? formatLocalDateTime(tz, new Date(lastSavedAt)) : '—'}
+                    </bdi>
+                  </div>
                 </div>
-                <div className="text-[11.5px] text-muted">{t('utilities.folderSessionHint')}</div>
-              </div>
-              <Button type="button" size="sm" onClick={() => void handleChooseFolder()}>
-                <FolderOpen className="h-3.5 w-3.5" />
-                <span>{t('utilities.browseBtn')}</span>
-              </Button>
-            </div>
-          </div>
 
-          <div className="grid gap-3 md:grid-cols-2">
-            <div className="rounded-[7px] border border-line p-3">
-              <label className="flex cursor-pointer items-center gap-2 text-[13px] font-medium text-navy">
-                <input
-                  type="checkbox"
-                  checked={autoBackupEnabled}
-                  onChange={(e) => void handleToggleAuto(e.target.checked)}
-                />
-                <span>{t('utilities.automaticBackup')}</span>
-              </label>
-              <p className="mt-1 text-[12px] text-muted">{t('utilities.automaticBackupHint')}</p>
-            </div>
-
-            <div className="rounded-[7px] border border-line p-3">
-              <div className="text-[11.5px] text-muted">{t('utilities.lastSuccessfulBackup')}</div>
-              <div className="mt-0.5 font-semibold text-navy">
-                {lastBackup ? (
-                  <bdi dir="ltr">{formatLocalDateTime(tz, new Date(lastBackup.at))}</bdi>
-                ) : (
-                  t('utilities.noBackupsYet')
-                )}
-              </div>
-              {lastBackup ? (
-                <div className="mt-0.5 text-[11.5px] text-muted">{lastBackup.type}</div>
-              ) : null}
-            </div>
-          </div>
-
-          {statusNotice ? (
-            <div
-              role="status"
-              className={`rounded-[7px] border px-3 py-2 text-[12.5px] font-medium ${
-                statusNotice.tone === 'warning'
-                  ? 'border-amber-300 bg-amber-50 text-amber-900'
-                  : 'border-emerald-300 bg-emerald-50 text-emerald-900'
-              }`}
-            >
-              {statusNotice.text}
-            </div>
-          ) : null}
-
-          {errorMsg ? (
-            <div role="alert" className="text-[12.5px] font-medium text-danger">
-              {errorMsg}
-            </div>
-          ) : null}
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="primary" disabled={busy} onClick={() => void handleBackupNow()}>
-              {busy ? (
-                <RefreshCw className="h-4 w-4 animate-spin" />
-              ) : (
-                <Download className="h-4 w-4" />
-              )}
-              <span>{busy ? t('utilities.backupInProgress') : t('utilities.backupNow')}</span>
-            </Button>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".db,.sqlite,.sqlite3,application/x-sqlite3,application/octet-stream"
-              className="hidden"
-              onChange={handleFileSelected}
-            />
-            <Button
-              type="button"
-              disabled={busy}
-              onClick={async () => {
-                const desktop = getElectronDesktop();
-                if (desktop) {
-                  setErrorMsg(null);
-                  try {
-                    const picked = await desktop.openRestoreFile();
-                    if (picked.canceled || !picked.base64Data || !picked.fileName) return;
-                    const blob = base64ToBlob(picked.base64Data, 'application/x-sqlite3');
-                    setPendingRestore({
-                      label: picked.fileName,
-                      source: { kind: 'file', fileName: picked.fileName, blob },
-                    });
-                  } catch (err) {
-                    setErrorMsg(err instanceof Error ? err.message : 'Invalid backup file');
-                  }
-                  return;
-                }
-                fileInputRef.current?.click();
-              }}
-            >
-              <Upload className="h-4 w-4" />
-              <span>{t('utilities.restoreBackup')}</span>
-            </Button>
-
-            <Button
-              type="button"
-              disabled={busy || !lastBackup}
-              onClick={() => handleRestorePreviousSafety()}
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>{t('utilities.restorePreviousCopy')}</span>
-            </Button>
-          </div>
-
-          <p className="text-[12px] text-muted">{t('utilities.demoBackupRetentionNote')}</p>
-        </div>
-      </Panel>
-
-      <Panel title={t('utilities.recentBackups')}>
-        <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
-          <table className="w-full border-collapse text-[12.5px]">
-            <thead>
-              <tr className="bg-table-head text-table-head-text">
-                <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('utilities.backupDate')}</th>
-                <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('accounts.entryType')}</th>
-                <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('utilities.fileName')}</th>
-                <th className="whitespace-nowrap px-3 py-2.5 text-center font-semibold">{t('common.actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {history.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="px-3 py-6 text-center text-muted">
-                    {t('utilities.noBackupsYet')}
-                  </td>
-                </tr>
-              ) : (
-                history.slice(0, 30).map((b) => (
-                  <tr key={b.id} className="border-t border-line-soft even:bg-row-alt">
-                    <td className="num px-3 py-2.5">
-                      <bdi dir="ltr">{formatLocalDateTime(tz, new Date(b.at))}</bdi>
-                    </td>
-                    <td className="px-3 py-2.5">
-                      <Badge variant={b.type === 'Before Restore' ? 'due' : 'default'}>{b.type}</Badge>
-                      {b.status === 'FAILED' ? (
-                        <Badge variant="due" className="ms-1.5">
-                          {t('utilities.backupFailedStatus')}
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-[10.5px] text-muted">{t('utilities.backupFolderDemo')}</div>
+                    <div className="flex flex-wrap items-center gap-1.5 font-semibold text-navy">
+                      <span className="truncate">
+                        {destStatus
+                          ? destStatus.configuredPath ?? t('utilities.noExternalDestination')
+                          : folderHandle?.name ?? t('utilities.browserArchiveDownloads')}
+                      </span>
+                      {destStatus ? (
+                        <Badge variant={destStatus.available && destStatus.writable ? 'paid' : 'due'}>
+                          {destStatus.available && destStatus.writable
+                            ? t('utilities.destinationAvailable')
+                            : t('utilities.destinationUnavailable')}
                         </Badge>
                       ) : null}
-                    </td>
-                    <td className="px-3 py-2.5 font-mono text-[12px]">
-                      <bdi dir="ltr">{b.fileName}</bdi>
-                    </td>
-                    <td className="px-3 py-2.5 text-center">
-                      <div className="flex justify-center gap-1.5">
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={busy || b.status === 'FAILED'}
-                          onClick={() => void handleDownloadArchived(b)}
-                        >
-                          {t('utilities.downloadBtn')}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={busy || b.status === 'FAILED'}
-                          onClick={() => handleRestoreArchived(b)}
-                        >
-                          {t('utilities.restoreBtn')}
-                        </Button>
-                      </div>
+                    </div>
+                    <div className="text-[10.5px] text-muted">{t('utilities.folderSessionHint')}</div>
+                  </div>
+                  <Button type="button" size="sm" onClick={() => void handleChooseFolder()}>
+                    <FolderOpen className="h-3.5 w-3.5" />
+                    <span>{t('utilities.browseBtn')}</span>
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid gap-2 md:grid-cols-2">
+                <div className="rounded-[6px] border border-line p-2.5">
+                  <label className="flex cursor-pointer items-center gap-1.5 text-[12.5px] font-medium text-navy">
+                    <input
+                      type="checkbox"
+                      checked={autoBackupEnabled}
+                      onChange={(e) => void handleToggleAuto(e.target.checked)}
+                    />
+                    <span>{t('utilities.automaticBackup')}</span>
+                  </label>
+                  <p className="mt-0.5 text-[11px] leading-snug text-muted">{t('utilities.automaticBackupHint')}</p>
+                </div>
+
+                <div className="rounded-[6px] border border-line p-2.5">
+                  <div className="text-[11px] text-muted">{t('utilities.lastSuccessfulBackup')}</div>
+                  <div className="mt-0.5 text-[12.5px] font-semibold text-navy">
+                    {lastBackup ? (
+                      <bdi dir="ltr">{formatLocalDateTime(tz, new Date(lastBackup.at))}</bdi>
+                    ) : (
+                      t('utilities.noBackupsYet')
+                    )}
+                  </div>
+                  {lastBackup ? (
+                    <div className="text-[11px] text-muted">{lastBackup.type}</div>
+                  ) : null}
+                </div>
+              </div>
+
+              {statusNotice ? (
+                <div
+                  role="status"
+                  className={`rounded-[6px] border px-2.5 py-1.5 text-[12px] font-medium ${
+                    statusNotice.tone === 'warning'
+                      ? 'border-amber-300 bg-amber-50 text-amber-900'
+                      : 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                  }`}
+                >
+                  {statusNotice.text}
+                </div>
+              ) : null}
+
+              {errorMsg ? (
+                <div role="alert" className="text-[12px] font-medium text-danger">
+                  {errorMsg}
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button type="button" size="sm" variant="primary" disabled={busy} onClick={() => void handleBackupNow()}>
+                  {busy ? (
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Download className="h-3.5 w-3.5" />
+                  )}
+                  <span>{busy ? t('utilities.backupInProgress') : t('utilities.backupNow')}</span>
+                </Button>
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".db,.sqlite,.sqlite3,application/x-sqlite3,application/octet-stream"
+                  className="hidden"
+                  onChange={handleFileSelected}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={busy}
+                  onClick={async () => {
+                    const desktop = getElectronDesktop();
+                    if (desktop) {
+                      setErrorMsg(null);
+                      try {
+                        const picked = await desktop.openRestoreFile();
+                        if (picked.canceled || !picked.base64Data || !picked.fileName) return;
+                        const blob = base64ToBlob(picked.base64Data, 'application/x-sqlite3');
+                        setPendingRestore({
+                          label: picked.fileName,
+                          source: { kind: 'file', fileName: picked.fileName, blob },
+                        });
+                      } catch (err) {
+                        setErrorMsg(err instanceof Error ? err.message : 'Invalid backup file');
+                      }
+                      return;
+                    }
+                    fileInputRef.current?.click();
+                  }}
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{t('utilities.restoreBackup')}</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={busy || !lastBackup}
+                  onClick={() => handleRestorePreviousSafety()}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>{t('utilities.restorePreviousCopy')}</span>
+                </Button>
+              </div>
+
+              <p className="text-[11px] leading-snug text-muted">{t('utilities.demoBackupRetentionNote')}</p>
+            </div>
+          </Panel>
+
+          <Panel
+            compact
+            title={t('utilities.desktopStoragePreview')}
+            className="mb-0 flex min-h-0 flex-1 flex-col"
+            bodyClassName="thin-scroll min-h-0 flex-1 overflow-y-auto p-2.5"
+          >
+            <div className="grid gap-2 text-[11.5px]">
+              {storagePaths.db ? (
+                <div>
+                  <div className="text-[10.5px] text-muted">{t('utilities.plannedDbPath')}</div>
+                  <code
+                    className="mt-0.5 block break-all rounded bg-canvas px-2 py-1 font-mono text-[11px] text-ink"
+                    dir="ltr"
+                  >
+                    {storagePaths.db}
+                  </code>
+                </div>
+              ) : null}
+              {storagePaths.backups ? (
+                <div>
+                  <div className="text-[10.5px] text-muted">{t('utilities.plannedBackupPath')}</div>
+                  <code
+                    className="mt-0.5 block break-all rounded bg-canvas px-2 py-1 font-mono text-[11px] text-ink"
+                    dir="ltr"
+                  >
+                    {storagePaths.backups}
+                  </code>
+                </div>
+              ) : null}
+              <p className="text-[11.5px] leading-snug text-ink">
+                {t('utilities.nativeSqliteDeferredNote')}
+              </p>
+            </div>
+          </Panel>
+        </div>
+
+        <Panel
+          compact
+          title={t('utilities.recentBackups')}
+          actions={<span className="num text-[11px] font-medium text-muted">{history.length}</span>}
+          className="mb-0 flex min-h-0 flex-1 flex-col"
+          bodyClassName="flex min-h-0 flex-1 flex-col p-2.5"
+        >
+          <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
+            <table className="w-full border-collapse text-[12px]">
+              <thead>
+                <tr className="bg-table-head text-table-head-text">
+                  <th className="whitespace-nowrap px-2.5 text-start font-semibold">{t('utilities.backupDate')}</th>
+                  <th className="whitespace-nowrap px-2.5 text-start font-semibold">{t('accounts.entryType')}</th>
+                  <th className="whitespace-nowrap px-2.5 text-start font-semibold">{t('utilities.fileName')}</th>
+                  <th className="whitespace-nowrap px-2.5 text-center font-semibold">{t('common.actions')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {history.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-3 py-5 text-center text-muted">
+                      {t('utilities.noBackupsYet')}
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Panel>
-
-      <Panel title={t('utilities.desktopStoragePreview')} padded>
-        <div className="grid gap-3 text-[12.5px] md:grid-cols-2">
-          {storagePaths.db ? (
-            <div>
-              <div className="text-[11px] text-muted">{t('utilities.plannedDbPath')}</div>
-              <code
-                className="mt-1 block break-all rounded bg-canvas px-2.5 py-1.5 font-mono text-[12px] text-ink"
-                dir="ltr"
-              >
-                {storagePaths.db}
-              </code>
-            </div>
-          ) : null}
-          {storagePaths.backups ? (
-            <div>
-              <div className="text-[11px] text-muted">{t('utilities.plannedBackupPath')}</div>
-              <code
-                className="mt-1 block break-all rounded bg-canvas px-2.5 py-1.5 font-mono text-[12px] text-ink"
-                dir="ltr"
-              >
-                {storagePaths.backups}
-              </code>
-            </div>
-          ) : null}
-          <p className="text-[12.5px] leading-relaxed text-ink md:col-span-2">
-            {t('utilities.nativeSqliteDeferredNote')}
-          </p>
-        </div>
-      </Panel>
+                ) : (
+                  historyPagination.pageRows.map((b) => (
+                    <tr key={b.id} className="border-t border-line-soft even:bg-row-alt">
+                      <td className="num whitespace-nowrap px-2.5">
+                        <bdi dir="ltr">{formatLocalDateTime(tz, new Date(b.at))}</bdi>
+                      </td>
+                      <td className="whitespace-nowrap px-2.5">
+                        <Badge variant={b.type === 'Before Restore' ? 'due' : 'default'}>{b.type}</Badge>
+                        {b.status === 'FAILED' ? (
+                          <Badge variant="due" className="ms-1.5">
+                            {t('utilities.backupFailedStatus')}
+                          </Badge>
+                        ) : null}
+                      </td>
+                      <td className="px-2.5 font-mono text-[11px]">
+                        <bdi dir="ltr">{b.fileName}</bdi>
+                      </td>
+                      <td className="px-2.5 text-center">
+                        <div className="flex justify-center gap-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={busy || b.status === 'FAILED'}
+                            onClick={() => void handleDownloadArchived(b)}
+                          >
+                            {t('utilities.downloadBtn')}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={busy || b.status === 'FAILED'}
+                            onClick={() => handleRestoreArchived(b)}
+                          >
+                            {t('utilities.restoreBtn')}
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+          <PaginationBar
+            page={historyPagination.page}
+            pageSize={historyPagination.pageSize}
+            totalCount={history.length}
+            onPageChange={historyPagination.setPage}
+          />
+        </Panel>
+      </div>
 
       <Dialog open={Boolean(pendingRestore)} onOpenChange={(o) => !o && setPendingRestore(null)}>
         <DialogContent className="w-[min(480px,95vw)]">

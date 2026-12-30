@@ -10,7 +10,6 @@ import {
   fromMinorUnits,
   getCompatibleUnits,
   getUnitStep,
-  isRouteAllowed,
   isValidEntryQty,
   postPurchaseSchema,
   roundMoney,
@@ -35,6 +34,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { PurchaseDocumentModal } from '@/features/purchase/PurchaseDocumentModal';
+import { COMPACT_INPUT_CLASS } from '@/hooks/useKeyboardFormNav';
 
 interface PurchaseDraftLine {
   rowKey: string;
@@ -69,8 +69,6 @@ export function StockPurchasePage() {
   const unitSettings = useAppStore((s) => s.unitSettings);
   const showToast = useAppStore((s) => s.showToast);
   const setUnsavedDraft = useAppStore((s) => s.setUnsavedDraft);
-  const session = useAppStore((s) => s.session);
-  const canAddOwnCash = isRouteAllowed(session, 'purchaseAddOwnCash');
   const isUrdu = i18n.language === 'ur';
 
   const [contacts, setContacts] = React.useState<Contact[]>([]);
@@ -84,7 +82,6 @@ export function StockPurchasePage() {
   const [supplierRef, setSupplierRef] = React.useState('');
   const [supplierRefsData, setSupplierRefsData] = React.useState<SupplierPurchaseReferencesPayload | null>(null);
   const supplierReqSeqRef = React.useRef(0);
-  const [scanText, setScanText] = React.useState('');
   const [pickerProductId, setPickerProductId] = React.useState('');
   const [focusedProductId, setFocusedProductId] = React.useState('');
   const [lines, setLines] = React.useState<PurchaseDraftLine[]>([]);
@@ -95,15 +92,11 @@ export function StockPurchasePage() {
   const [chargesReason, setChargesReason] = React.useState('');
   const [paymentAccountCode, setPaymentAccountCode] = React.useState('1000');
   const [paidAmount, setPaidAmount] = React.useState('0');
-  const [addOwnCash, setAddOwnCash] = React.useState(false);
-  const [ownCashAmount, setOwnCashAmount] = React.useState('');
-  const [ownCashNarration, setOwnCashNarration] = React.useState('');
 
   const [formError, setFormError] = React.useState('');
   const [submitting, setSubmitting] = React.useState(false);
   const [savedModalDoc, setSavedModalDoc] = React.useState<TradeDocument | null>(null);
   const [editingDoc, setEditingDoc] = React.useState<TradeDocument | null>(null);
-  const [editReason, setEditReason] = React.useState('');
   const loadedEditIdRef = React.useRef('');
 
   const loadSupplierReferences = React.useCallback(
@@ -317,22 +310,6 @@ export function StockPurchasePage() {
     setFormError('');
   }, []);
 
-  const handleScanSubmit = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    const q = scanText.trim().toLowerCase();
-    if (!q) return;
-
-    const activeProducts = products.filter((p) => p.active);
-    const exactMatch =
-      activeProducts.find((p) => p.barcode.toLowerCase() === q || p.sku.toLowerCase() === q) ??
-      activeProducts.find((p) => p.name.toLowerCase() === q || p.nameUr.toLowerCase() === q);
-    if (exactMatch) {
-      appendProductRow(exactMatch);
-      setScanText('');
-    }
-  };
-
   const handlePickProduct = (nextProductId: string) => {
     const product = productMap.get(nextProductId);
     if (product) {
@@ -382,13 +359,11 @@ export function StockPurchasePage() {
   const resetBill = () => {
     supplierReqSeqRef.current += 1;
     setEditingDoc(null);
-    setEditReason('');
     loadedEditIdRef.current = '';
     setContactId('');
     setDate(businessDate);
     setSupplierRef('');
     setSupplierRefsData(null);
-    setScanText('');
     setPickerProductId('');
     setFocusedProductId('');
     setLines([]);
@@ -397,9 +372,6 @@ export function StockPurchasePage() {
     setCharges('0');
     setChargesReason('');
     setPaidAmount('0');
-    setAddOwnCash(false);
-    setOwnCashAmount('');
-    setOwnCashNarration('');
     setFormError('');
     if (editDocId) {
       navigate('/purchase/new', { replace: true });
@@ -412,7 +384,6 @@ export function StockPurchasePage() {
     if (!found) return;
     loadedEditIdRef.current = editDocId;
     setEditingDoc(found);
-    setEditReason('');
     setContactId(found.contactId);
     setDate(found.date);
     setSupplierRef(found.supplierRef || found.supplierPurchaseRef || '');
@@ -423,9 +394,6 @@ export function StockPurchasePage() {
     setPaidAmount(fromMinorUnits(found.paidPaisa).toFixed(2));
     setPaymentAccountCode(found.paymentAccountCode || '1000');
     setNote(found.note || '');
-    setAddOwnCash(false);
-    setOwnCashAmount('');
-    setOwnCashNarration('');
     setLines(
       found.lines.map((l, idx) => ({
         rowKey: `${l.productId}_edit_${idx}`,
@@ -474,16 +442,14 @@ export function StockPurchasePage() {
     }
 
     if (editingDoc) {
-      const trimmedReason = editReason.trim();
-      if (!trimmedReason) {
-        setFormError(t('trade.editReasonRequired', 'Please enter a reason for editing this invoice.'));
-        return;
-      }
+      // Backend/shared Zod schemas require a non-empty editReason for audit trails and journal notes.
+      // Automatically attach a clear system label because the mandatory UI input was removed.
+      const effectiveEditReason = 'Purchase invoice updated';
       const unchangedAutoPurchaseRef =
         !editingDoc.supplierRef &&
         trimmedSupplierRef === (editingDoc.supplierPurchaseRef ?? '').trim();
       const editPayload = {
-        editReason: trimmedReason,
+        editReason: effectiveEditReason,
         expectedRevision: editingDoc.currentRevision ?? 1,
         contactId,
         supplierRef:
@@ -534,9 +500,9 @@ export function StockPurchasePage() {
       charges: charges.trim() || '0',
       chargesReason: chargesReason.trim(),
       paidAmount: paidAmount.trim() || '0',
-      addOwnCash: canAddOwnCash ? addOwnCash : false,
-      ownCashAmount: canAddOwnCash && addOwnCash ? ownCashAmount.trim() || '0' : '0',
-      ownCashNarration: canAddOwnCash && addOwnCash ? ownCashNarration.trim() : '',
+      addOwnCash: false,
+      ownCashAmount: '0',
+      ownCashNarration: '',
       note: note.trim(),
       items: lines.map((l) => ({
         productId: l.productId,
@@ -768,8 +734,9 @@ export function StockPurchasePage() {
   const focusedSummary = focusedProductId ? (summaryMap.get(focusedProductId) ?? null) : null;
 
   return (
-    <div>
+    <div className="flex flex-col lg:h-full lg:min-h-0">
       <PageHeader
+        compact
         title={
           editingDoc
             ? t('trade.editPurchaseTitle', {
@@ -781,14 +748,14 @@ export function StockPurchasePage() {
         }
         subtitle={t('purchase.subtitle')}
         actions={
-          <Button type="button" onClick={resetBill}>
+          <Button type="button" size="sm" onClick={resetBill}>
             {editingDoc ? t('common.cancel') : t('purchase.newBill')}
           </Button>
         }
       />
 
       {editingDoc ? (
-        <div className="mb-3 rounded-[7px] border border-brand/30 bg-brand-tint px-4 py-2.5 text-[13px] text-ink">
+        <div className="mb-2 shrink-0 rounded-[6px] border border-brand/30 bg-brand-tint px-3 py-1.5 text-[12px] text-ink">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>
               <strong>Editing {editingDoc.ref}</strong> · Original Total:{' '}
@@ -806,11 +773,17 @@ export function StockPurchasePage() {
         </div>
       ) : null}
 
-      <form noValidate onSubmit={handleSave}>
-        <Panel>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-12">
-            <FormField label={t('purchase.supplier')} required className="min-w-0 max-w-[260px] lg:col-span-3">
+      <form noValidate onSubmit={handleSave} className="flex flex-col lg:min-h-0 lg:flex-1">
+        <Panel compact className="shrink-0">
+          <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-12">
+            <FormField
+              compact
+              label={t('purchase.supplier')}
+              required
+              className="min-w-0 lg:col-span-3"
+            >
               <SearchCombobox
+                className={COMPACT_INPUT_CLASS}
                 options={supplierOptions}
                 value={contactId}
                 onChange={(v) => {
@@ -828,26 +801,39 @@ export function StockPurchasePage() {
               />
             </FormField>
 
-            <FormField label={t('purchase.invoiceNo')} className="min-w-0 lg:col-span-2">
-              <Input type="text" readOnly value={t('purchase.autoNumber')} />
+            <FormField compact label={t('purchase.invoiceNo')} className="min-w-0 lg:col-span-2">
+              <Input
+                type="text"
+                readOnly
+                className={COMPACT_INPUT_CLASS}
+                value={t('purchase.autoNumber')}
+              />
             </FormField>
 
-            <FormField label={t('purchase.date')} required className="min-w-0 lg:col-span-3">
+            <FormField
+              compact
+              label={t('purchase.date')}
+              required
+              className="min-w-0 lg:col-span-3"
+            >
               <Input
                 type="date"
                 max={businessDate}
+                className={COMPACT_INPUT_CLASS}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
               />
             </FormField>
 
             <FormField
+              compact
               label={t('purchase.supplierRef')}
               htmlFor="purchase-supplier-ref"
               className="min-w-0 lg:col-span-4"
             >
               <SearchInputCombobox
                 id="purchase-supplier-ref"
+                className={COMPACT_INPUT_CLASS}
                 options={supplierInvoiceOptions}
                 value={supplierRef}
                 onChange={(val) => {
@@ -877,7 +863,7 @@ export function StockPurchasePage() {
               {duplicateRefEntry ? (
                 <div
                   id="purchase-supplier-ref-err"
-                  className="mt-1 flex flex-wrap items-center justify-between gap-1 text-[11px] font-medium leading-tight text-danger"
+                  className="mt-0.5 flex flex-wrap items-center justify-between gap-1 text-[10.5px] font-medium leading-tight text-danger"
                 >
                   <span>
                     {t('purchase.duplicateSupplierRefShort', {
@@ -895,43 +881,34 @@ export function StockPurchasePage() {
                   ) : null}
                 </div>
               ) : contactId && supplierRefsData ? (
-                <div className="mt-1 text-[11px] leading-tight text-muted">
+                <div className="mt-0.5 text-[10.5px] leading-tight text-muted">
                   {useAutoSupplierRef
                     ? t('purchase.autoRefActiveHint')
                     : t('purchase.externalRefActiveHint')}
                 </div>
               ) : null}
             </FormField>
-
-            {selectedSupplier ? (
-              <div className="flex flex-wrap items-center gap-4 text-[12px] text-muted md:col-span-2 lg:col-span-12">
-                <span>
-                  {t('purchase.phone')}:{' '}
-                  <strong className="text-ink">
-                    <bdi dir="ltr">{selectedSupplier.phone || '-'}</bdi>
-                  </strong>
-                </span>
-                <span>
-                  {t('purchase.address')}:{' '}
-                  <strong className="text-ink">{selectedSupplier.address || '-'}</strong>
-                </span>
-              </div>
-            ) : null}
           </div>
 
-          <div className="mt-4 grid gap-3 border-t border-line pt-3.5 md:grid-cols-2">
-            <FormField label={t('purchase.scanPlaceholder')}>
-              <Input
-                type="text"
-                value={scanText}
-                onChange={(e) => setScanText(e.target.value)}
-                onKeyDown={handleScanSubmit}
-                placeholder={t('purchase.scanPlaceholder')}
-              />
-            </FormField>
+          {selectedSupplier ? (
+            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[11px] text-muted">
+              <span>
+                {t('purchase.phone')}:{' '}
+                <strong className="text-ink">
+                  <bdi dir="ltr">{selectedSupplier.phone || '-'}</bdi>
+                </strong>
+              </span>
+              <span>
+                {t('purchase.address')}:{' '}
+                <strong className="text-ink">{selectedSupplier.address || '-'}</strong>
+              </span>
+            </div>
+          ) : null}
 
-            <FormField label={t('purchase.addItemLabel')}>
+          <div className="mt-2 border-t border-line-soft pt-2">
+            <FormField compact label={t('purchase.addItemLabel')}>
               <SearchCombobox
+                className={COMPACT_INPUT_CLASS}
                 options={productOptions}
                 value={pickerProductId}
                 onChange={handlePickProduct}
@@ -943,8 +920,15 @@ export function StockPurchasePage() {
           </div>
         </Panel>
 
-        <Panel>
+        <Panel
+          compact
+          padded={false}
+          className="flex min-h-0 flex-1 flex-col"
+          bodyClassName="flex min-h-0 flex-1 flex-col p-2"
+        >
           <EditableGrid
+            compact
+            fillHeight
             columns={columns}
             rows={lines}
             getRowKey={(r) => r.rowKey}
@@ -952,11 +936,11 @@ export function StockPurchasePage() {
               setLines((prev) => prev.filter((_, itemIdx) => itemIdx !== idx))
             }
             removeRowLabel={t('common.remove')}
-            minHeightClass="min-h-[200px] max-h-[42vh]"
-            tableMinWidthClass="min-w-[980px]"
+            minHeightClass="min-h-[140px]"
+            tableMinWidthClass="min-w-[820px]"
           />
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+          <div className="mt-1.5 flex shrink-0 flex-wrap items-center justify-between gap-2 text-[11.5px]">
             <div className="text-muted">
               {focusedProduct ? (
                 <span>
@@ -982,242 +966,81 @@ export function StockPurchasePage() {
                 <span>{t('purchase.itemsRequired')}</span>
               )}
             </div>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                onClick={() => (editingDoc ? navigate('/purchase/history') : resetBill())}
-              >
-                {t('common.cancel')}
-              </Button>
-              <Button type="submit" variant="primary" disabled={submitting}>
-                {editingDoc ? t('trade.saveChanges', 'Save Changes') : t('purchase.saveBill')}
-              </Button>
-            </div>
+            <span className="num text-[11px] font-medium text-muted">
+              {t('common.itemsCount', { count: lines.length, defaultValue: '{{count}} items' })}
+            </span>
           </div>
 
           {visibleError ? (
             <div
               role="alert"
-              className="mt-3 rounded-[5px] border border-[#f5c2c7] bg-[#fef2f2] px-3 py-2 text-[12.5px] font-medium text-danger"
+              className="mt-1.5 shrink-0 rounded-[5px] border border-[#f5c2c7] bg-[#fef2f2] px-2.5 py-1.5 text-[12px] font-medium text-danger"
             >
               {visibleError}
             </div>
           ) : null}
         </Panel>
 
-        <Panel padded>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <FormField label={t('purchase.billDiscountPct')}>
-                <Input
-                  type="number"
-                  dir="ltr"
-                  min="0"
-                  max="100"
-                  step="0.01"
-                  value={billDiscountPct}
-                  onChange={(e) => setBillDiscountPct(e.target.value)}
-                />
-              </FormField>
-
-              <FormField label="Charges (Payable)">
-                <Input
-                  type="number"
-                  dir="ltr"
-                  min="0"
-                  step="0.01"
-                  value={charges}
-                  onChange={(e) => setCharges(e.target.value)}
-                />
-              </FormField>
-
-              <FormField label={t('purchase.chargesReason', 'Charges Reason')}>
-                <Input
-                  type="text"
-                  list="purchase-charges-reasons"
-                  value={chargesReason}
-                  onChange={(e) => setChargesReason(e.target.value)}
-                  placeholder={t('purchase.chargesReasonPlaceholder', 'e.g. Delivery Charges')}
-                />
-                <datalist id="purchase-charges-reasons">
-                  <option value="Delivery Charges" />
-                  <option value="Transportation Charges" />
-                  <option value="Loading Charges" />
-                  <option value="Packing Charges" />
-                  <option value="Handling Charges" />
-                  <option value="Other Charges" />
-                </datalist>
-              </FormField>
-
-              <FormField label={t('purchase.paymentAccount')}>
-                <Select
-                  value={paymentAccountCode}
-                  onChange={(e) => setPaymentAccountCode(e.target.value)}
-                >
-                  {accounts.map((acc) => (
-                    <option key={acc.code} value={acc.code}>
-                      {acc.code} · {acc.name}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
-
-              <FormField label={t('purchase.paidAmount')}>
-                <div className="flex items-center gap-1.5">
-                  <Input
-                    type="number"
-                    dir="ltr"
-                    min="0"
-                    step="0.01"
-                    disabled={Boolean(editingDoc)}
-                    value={paidAmount}
-                    onChange={(e) => setPaidAmount(e.target.value)}
-                  />
-                  {!editingDoc ? (
-                    <Button
-                      type="button"
-                      onClick={() =>
-                        setPaidAmount(fromMinorUnits(billTotals.invoiceTotalPaisa).toFixed(2))
-                      }
-                    >
-                      {t('purchase.fullPayment')}
-                    </Button>
-                  ) : null}
-                </div>
-              </FormField>
-
-              {editingDoc ? (
-                <FormField label={t('trade.editReason', 'Edit Reason')} required className="sm:col-span-2">
-                  <Input
-                    type="text"
-                    list="invoice-edit-reasons"
-                    value={editReason}
-                    onChange={(e) => setEditReason(e.target.value)}
-                    placeholder={t('trade.editReasonPlaceholder', 'e.g. Incorrect quantity, rate, or missing delivery charges')}
-                  />
-                  <datalist id="invoice-edit-reasons">
-                    <option value="Incorrect quantity" />
-                    <option value="Incorrect rate" />
-                    <option value="Incorrect supplier" />
-                    <option value="Missing delivery charges" />
-                    <option value="Incorrect discount" />
-                    <option value="Data entry correction" />
-                  </datalist>
-                </FormField>
-              ) : null}
-
-              {canAddOwnCash && !editingDoc ? (
-                <>
-                  <FormField label={t('purchase.addOwnCash')} className="sm:col-span-2">
-                    <div className="flex flex-wrap items-center gap-4">
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-[13px]">
-                        <input
-                          type="radio"
-                          name="addOwnCash"
-                          checked={!addOwnCash}
-                          onChange={() => {
-                            setAddOwnCash(false);
-                            setOwnCashAmount('');
-                            setOwnCashNarration('');
-                          }}
-                        />
-                        <span>{t('common.no')}</span>
-                      </label>
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-[13px]">
-                        <input
-                          type="radio"
-                          name="addOwnCash"
-                          checked={addOwnCash}
-                          onChange={() => setAddOwnCash(true)}
-                        />
-                        <span>{t('common.yes')}</span>
-                      </label>
-                    </div>
-                  </FormField>
-
-                  {addOwnCash ? (
-                    <>
-                      <FormField label={t('purchase.ownCashAmount')}>
-                        <Input
-                          type="number"
-                          dir="ltr"
-                          min="0.01"
-                          step="0.01"
-                          value={ownCashAmount}
-                          onChange={(e) => setOwnCashAmount(e.target.value)}
-                        />
-                      </FormField>
-                      <FormField label={t('purchase.ownCashNarration')}>
-                        <Input
-                          type="text"
-                          value={ownCashNarration}
-                          onChange={(e) => setOwnCashNarration(e.target.value)}
-                          placeholder={t('purchase.ownCashNarration')}
-                        />
-                      </FormField>
-                    </>
-                  ) : null}
-                </>
-              ) : null}
-
-              <FormField label={t('purchase.billNote')} className="sm:col-span-2">
-                <Input
-                  type="text"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder={t('purchase.billNote')}
-                />
-              </FormField>
-            </div>
-
-            <div className="space-y-2 rounded-[7px] border border-line bg-brand-tint p-4 text-[13px] tabular-nums">
-              <div className="flex justify-between">
+        <Panel compact className="mb-0 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-[6px] border border-line bg-brand-tint px-3 py-2 text-[12px] tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+              <div className="flex items-center gap-2">
                 <span className="text-muted">{t('purchase.grossTotal')}</span>
-                <span className="num">
+                <span className="num whitespace-nowrap font-medium text-ink">
                   <bdi dir="ltr">{formatPaisa(billTotals.grossTotalPaisa)}</bdi>
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted">{t('purchase.billDiscount')}</span>
-                <span className="num">
-                  <bdi dir="ltr">{formatPaisa(billTotals.billDiscountPaisa)}</bdi>
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted">Charges (Payable)</span>
-                <span className="num">
-                  <bdi dir="ltr">{formatPaisa(billTotals.chargesPaisa)}</bdi>
-                </span>
-              </div>
-              <div className="flex justify-between border-t border-line pt-2 text-[15px] font-semibold text-navy">
-                <span>{t('purchase.netTotal')}</span>
-                <span className="num">
-                  <bdi dir="ltr">{formatPaisa(billTotals.invoiceTotalPaisa)}</bdi>
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted">{t('purchase.paidAmount')}</span>
-                <span className="num">
-                  <bdi dir="ltr">{formatPaisa(paidPaisaPreview)}</bdi>
-                </span>
-              </div>
-              {canAddOwnCash && addOwnCash ? (
-                <div className="flex justify-between">
-                  <span className="text-muted">{t('purchase.ownCashAmount')}</span>
-                  <span className="num">
-                    <bdi dir="ltr">{formatPaisa(safeDecimal(ownCashAmount || '0', '0').mul(100).toDecimalPlaces(0).toNumber())}</bdi>
+              {billTotals.billDiscountPaisa > 0 ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-muted">{t('purchase.billDiscount')}</span>
+                  <span className="num whitespace-nowrap text-ink">
+                    <bdi dir="ltr">{formatPaisa(billTotals.billDiscountPaisa)}</bdi>
                   </span>
                 </div>
               ) : null}
-              <div className="flex justify-between font-semibold text-brand">
-                <span>{t('purchase.outstanding')}</span>
-                <span className="num">
+              {billTotals.chargesPaisa > 0 ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-muted">Charges</span>
+                  <span className="num whitespace-nowrap text-ink">
+                    <bdi dir="ltr">{formatPaisa(billTotals.chargesPaisa)}</bdi>
+                  </span>
+                </div>
+              ) : null}
+              {paidPaisaPreview > 0 ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-muted">{t('purchase.paidAmount')}</span>
+                  <span className="num whitespace-nowrap text-ink">
+                    <bdi dir="ltr">{formatPaisa(paidPaisaPreview)}</bdi>
+                  </span>
+                </div>
+              ) : null}
+              <div className="flex items-center gap-2 border-s border-line ps-4 text-[13.5px] font-semibold text-navy">
+                <span>{t('purchase.netTotal')}</span>
+                <span className="num whitespace-nowrap">
+                  <bdi dir="ltr">{formatPaisa(billTotals.invoiceTotalPaisa)}</bdi>
+                </span>
+              </div>
+              <div className="flex items-center gap-2 font-semibold text-brand">
+                <span className="whitespace-nowrap">{t('purchase.outstanding')}</span>
+                <span className="num whitespace-nowrap">
                   <bdi dir="ltr">{formatPaisa(outstandingPreviewPaisa)}</bdi>
                 </span>
               </div>
             </div>
-          </div>
 
+            <div className="ms-auto flex items-center gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => (editingDoc ? navigate('/purchase/history') : resetBill())}
+              >
+                {t('common.cancel')}
+              </Button>
+              <Button type="submit" size="sm" variant="primary" disabled={submitting}>
+                {editingDoc ? t('trade.saveChanges', 'Save Changes') : t('purchase.saveBill')}
+              </Button>
+            </div>
+          </div>
         </Panel>
       </form>
 

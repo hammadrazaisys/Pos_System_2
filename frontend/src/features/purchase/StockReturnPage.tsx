@@ -36,6 +36,8 @@ import { Select } from '@/components/ui/select';
 import { PurchaseDocumentModal } from '@/features/purchase/PurchaseDocumentModal';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { COMPACT_INPUT_CLASS, COMPACT_SELECT_CLASS } from '@/hooks/useKeyboardFormNav';
+import { cn } from '@/lib/utils';
 
 interface ReturnRowState {
   lineIndex: number;
@@ -546,16 +548,31 @@ export function StockReturnPage() {
   }, [browseContactId, browseFromDate, browseSearch, browseToDate, contactMap, eligibleDocs, productSkus]);
 
   return (
-    <div>
-      <PageHeader title={t('purchaseReturn.title')} subtitle={t('purchaseReturn.subtitle')} />
+    <div className="flex flex-col lg:h-full lg:min-h-0">
+      <PageHeader
+        compact
+        title={t('purchaseReturn.title')}
+        subtitle={t('purchaseReturn.subtitle')}
+      />
 
-      <Panel title={t('purchaseReturn.title')} padded>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid gap-3.5 md:grid-cols-2 lg:grid-cols-4">
-            <FormField label={t('purchaseReturn.selectBill')} required className="lg:col-span-2">
-              <div className="flex items-center gap-2">
+      <Panel
+        compact
+        title={t('purchaseReturn.title')}
+        className={cn(selectedDoc ? 'flex min-h-0 flex-col lg:max-h-[60%]' : 'shrink-0')}
+        bodyClassName={cn(selectedDoc ? 'flex min-h-0 flex-1 flex-col p-2.5' : 'p-2.5')}
+      >
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-2">
+          <div className="grid shrink-0 gap-2 md:grid-cols-2 lg:grid-cols-12">
+            <FormField
+              compact
+              label={t('purchaseReturn.selectBill')}
+              required
+              className="lg:col-span-6"
+            >
+              <div className="flex items-center gap-1.5">
                 <div className="min-w-0 flex-1">
                   <SearchCombobox
+                    className={COMPACT_INPUT_CLASS}
                     options={billOptions}
                     value={selectedDocId}
                     onChange={handleSelectBill}
@@ -564,16 +581,17 @@ export function StockReturnPage() {
                     ariaLabel={t('purchaseReturn.selectBill')}
                   />
                 </div>
-                <Button type="button" onClick={() => setBrowseOpen(true)}>
+                <Button type="button" size="sm" onClick={() => setBrowseOpen(true)}>
                   {t('purchaseReturn.browseBills')}
                 </Button>
               </div>
             </FormField>
 
-            <FormField label={t('purchaseReturn.supplier')}>
+            <FormField compact label={t('purchaseReturn.supplier')} className="lg:col-span-3">
               <Input
                 type="text"
                 readOnly
+                className={COMPACT_INPUT_CLASS}
                 value={
                   selectedSupplier
                     ? isUrdu && selectedSupplier.nameUr
@@ -584,20 +602,20 @@ export function StockReturnPage() {
               />
             </FormField>
 
-            <FormField label={t('purchaseReturn.openAmount')}>
+            <FormField compact label={t('purchaseReturn.openAmount')} className="lg:col-span-3">
               <Input
                 type="text"
                 readOnly
                 dir="ltr"
                 value={selectedDoc ? formatPaisa(openPayablePaisa) : '-'}
-                className="font-semibold text-navy"
+                className={cn(COMPACT_INPUT_CLASS, 'font-semibold text-navy')}
               />
             </FormField>
           </div>
 
           {selectedDoc ? (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-[11.5px]">
                 <span className="text-muted">
                   {t('purchaseReturn.billDate')}: <bdi dir="ltr">{selectedDoc.date}</bdi> ·{' '}
                   {t('purchase.netTotal')}: <bdi dir="ltr">{formatPaisa(selectedDoc.totalPaisa)}</bdi>
@@ -608,18 +626,21 @@ export function StockReturnPage() {
               </div>
 
               <EditableGrid
+                compact
+                fillHeight
                 columns={gridColumns}
                 rows={returnRows}
                 getRowKey={(row) => String(row.lineIndex)}
-                minHeightClass="min-h-[160px] max-h-[42vh]"
-                tableMinWidthClass="min-w-[820px]"
+                minHeightClass="min-h-[110px]"
+                tableMinWidthClass="min-w-[780px]"
               />
 
-              <div className="grid gap-4 lg:grid-cols-2">
-                <div className="space-y-3">
-                  <FormField label={t('purchaseReturn.reason')} required>
+              <div className="grid shrink-0 gap-2 lg:grid-cols-12">
+                <div className="space-y-1.5 lg:col-span-8">
+                  <FormField compact label={t('purchaseReturn.reason')} required>
                     <Input
                       type="text"
+                      className={COMPACT_INPUT_CLASS}
                       value={reason}
                       onChange={(e) => {
                         setReason(e.target.value);
@@ -630,9 +651,10 @@ export function StockReturnPage() {
                   </FormField>
 
                   {excessOverPayablePaisa > 0 ? (
-                    <div className="grid gap-3 rounded-[6px] border border-[#dce6f2] bg-[#f4f8fc] p-3 sm:grid-cols-2">
-                      <FormField label={t('purchaseReturn.refundModeLabel')}>
+                    <div className="grid gap-2 rounded-[6px] border border-[#dce6f2] bg-[#f4f8fc] p-2 sm:grid-cols-2">
+                      <FormField compact label={t('purchaseReturn.refundModeLabel')}>
                         <Select
+                          className={COMPACT_SELECT_CLASS}
                           value={refundMode}
                           onChange={(e) =>
                             setRefundMode(e.target.value as 'account' | 'credit_only')
@@ -644,8 +666,9 @@ export function StockReturnPage() {
                       </FormField>
 
                       {refundMode === 'account' ? (
-                        <FormField label={t('purchaseReturn.refundAccount')} required>
+                        <FormField compact label={t('purchaseReturn.refundAccount')} required>
                           <Select
+                            className={COMPACT_SELECT_CLASS}
                             value={refundAccountCode}
                             onChange={(e) => setRefundAccountCode(e.target.value)}
                           >
@@ -662,49 +685,70 @@ export function StockReturnPage() {
                   ) : null}
                 </div>
 
-                <div className="space-y-2 rounded-[7px] border border-line bg-brand-tint p-3.5 text-[13px] tabular-nums">
-                  <div className="flex justify-between">
-                    <span className="text-muted">{t('purchaseReturn.returnTotal')}</span>
-                    <span className="num font-semibold text-navy">
-                      <bdi dir="ltr">{formatPaisa(totalReturnPaisa)}</bdi>
-                    </span>
+                <div className="flex flex-col justify-between gap-1.5 rounded-[6px] border border-line bg-brand-tint px-2.5 py-2 text-[11.5px] tabular-nums lg:col-span-4">
+                  <div className="space-y-0.5">
+                    <div className="flex justify-between">
+                      <span className="text-muted">{t('purchaseReturn.returnTotal')}</span>
+                      <span className="num font-semibold text-navy">
+                        <bdi dir="ltr">{formatPaisa(totalReturnPaisa)}</bdi>
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted">{t('purchaseReturn.payableAdjusted')}</span>
+                      <span className="num">
+                        <bdi dir="ltr">{formatPaisa(payableAdjustedPaisa)}</bdi>
+                      </span>
+                    </div>
+                    <div className="flex justify-between border-t border-line pt-1 font-semibold text-brand">
+                      <span>{t('purchaseReturn.excessCredit')}</span>
+                      <span className="num">
+                        <bdi dir="ltr">{formatPaisa(excessOverPayablePaisa)}</bdi>
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted">{t('purchaseReturn.payableAdjusted')}</span>
-                    <span className="num">
-                      <bdi dir="ltr">{formatPaisa(payableAdjustedPaisa)}</bdi>
-                    </span>
-                  </div>
-                  <div className="flex justify-between border-t border-line pt-2 font-semibold text-brand">
-                    <span>{t('purchaseReturn.excessCredit')}</span>
-                    <span className="num">
-                      <bdi dir="ltr">{formatPaisa(excessOverPayablePaisa)}</bdi>
-                    </span>
+                  <div className="flex items-center justify-end pt-1">
+                    <Button type="submit" size="sm" variant="primary" disabled={submitting}>
+                      {t('purchaseReturn.saveReturn')}
+                    </Button>
                   </div>
                 </div>
               </div>
             </>
-          ) : null}
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-muted">
+              <span>{t('purchaseReturn.selectBillPlaceholder')}</span>
+              <Button type="submit" size="sm" variant="primary" disabled={submitting || !selectedDoc}>
+                {t('purchaseReturn.saveReturn')}
+              </Button>
+            </div>
+          )}
 
           {formError ? (
             <div
               role="alert"
-              className="rounded-[5px] border border-[#f5c2c7] bg-[#fef2f2] px-3 py-2 text-[12.5px] text-danger"
+              className="shrink-0 rounded-[5px] border border-[#f5c2c7] bg-[#fef2f2] px-2.5 py-1.5 text-[12px] text-danger"
             >
               {formError}
             </div>
           ) : null}
-
-          <div>
-            <Button type="submit" variant="primary" disabled={submitting || !selectedDoc}>
-              {t('purchaseReturn.saveReturn')}
-            </Button>
-          </div>
         </form>
       </Panel>
 
-      <Panel title={t('purchaseReturn.historyTitle')}>
+      <Panel
+        compact
+        title={t('purchaseReturn.historyTitle')}
+        actions={
+          <span className="num text-[11px] font-medium text-muted">
+            {returnRegister.length}
+          </span>
+        }
+        className="mb-0 flex min-h-0 flex-1 flex-col"
+        bodyClassName="flex min-h-0 flex-1 flex-col p-2.5"
+      >
         <DataTable
+          compact
+          stickyHeader
+          fillHeight
           columns={registerColumns}
           rows={returnRegister}
           getRowKey={(r) => r.id}
@@ -721,25 +765,27 @@ export function StockReturnPage() {
             <div className="grid gap-2 sm:grid-cols-4">
               <Input
                 type="text"
-                className="sm:col-span-2"
+                className={cn(COMPACT_INPUT_CLASS, 'sm:col-span-2')}
                 value={browseSearch}
                 onChange={(e) => setBrowseSearch(e.target.value)}
                 placeholder={t('purchaseReturn.selectBillPlaceholder')}
               />
               <Input
                 type="date"
+                className={COMPACT_INPUT_CLASS}
                 aria-label={t('common.from')}
                 value={browseFromDate}
                 onChange={(e) => setBrowseFromDate(e.target.value)}
               />
               <Input
                 type="date"
+                className={COMPACT_INPUT_CLASS}
                 aria-label={t('common.to')}
                 value={browseToDate}
                 onChange={(e) => setBrowseToDate(e.target.value)}
               />
               <Select
-                className="sm:col-span-2"
+                className={cn(COMPACT_SELECT_CLASS, 'sm:col-span-2')}
                 aria-label={t('purchaseReturn.supplier')}
                 value={browseContactId}
                 onChange={(e) => setBrowseContactId(e.target.value)}
@@ -753,14 +799,24 @@ export function StockReturnPage() {
               </Select>
             </div>
             <div className="thin-scroll max-h-[52vh] overflow-auto rounded-[6px] border border-line">
-              <table className="w-full border-collapse text-[12.5px]">
+              <table className="w-full border-collapse text-[12px]">
                 <thead>
                   <tr className="border-b border-line bg-table-head text-table-head-text">
-                    <th className="px-3 py-2.5 text-start">{t('purchase.invoiceNo')}</th>
-                    <th className="px-3 py-2.5 text-start">{t('purchase.date')}</th>
-                    <th className="px-3 py-2.5 text-start">{t('purchaseReturn.supplier')}</th>
-                    <th className="num px-3 py-2.5 text-end">{t('common.total')}</th>
-                    <th className="num px-3 py-2.5 text-end">{t('purchase.due')}</th>
+                    <th className="sticky top-0 z-10 bg-table-head px-2.5 py-2 text-start">
+                      {t('purchase.invoiceNo')}
+                    </th>
+                    <th className="sticky top-0 z-10 bg-table-head px-2.5 py-2 text-start">
+                      {t('purchase.date')}
+                    </th>
+                    <th className="sticky top-0 z-10 bg-table-head px-2.5 py-2 text-start">
+                      {t('purchaseReturn.supplier')}
+                    </th>
+                    <th className="num sticky top-0 z-10 bg-table-head px-2.5 py-2 text-end">
+                      {t('common.total')}
+                    </th>
+                    <th className="num sticky top-0 z-10 bg-table-head px-2.5 py-2 text-end">
+                      {t('purchase.due')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

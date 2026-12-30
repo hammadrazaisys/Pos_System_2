@@ -374,7 +374,7 @@ export function SearchInputCombobox({
               }
             }}
             onKeyDown={handleKeyDown}
-            className="h-full w-0 min-w-0 flex-1 bg-transparent ps-2.5 pe-1 py-2 text-[13px] text-ink outline-none placeholder:text-muted/80 disabled:cursor-not-allowed disabled:text-muted"
+            className="h-full w-0 min-w-0 flex-1 bg-transparent ps-2.5 pe-1 py-0.5 text-[12.5px] text-ink outline-none placeholder:text-muted/80 disabled:cursor-not-allowed disabled:text-muted"
           />
           {activeBadge && !invalid ? (
             <span className="me-1 shrink-0 rounded-[4px] bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand">

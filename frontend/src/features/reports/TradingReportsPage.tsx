@@ -21,11 +21,18 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { Panel } from '@/components/common/Panel';
 import { DateRangeFilter } from '@/components/common/DateRangeFilter';
 import { ReportExportBar } from '@/components/common/ReportExportBar';
+import {
+  DEFAULT_PAGE_SIZE,
+  PaginationBar,
+  useClientPagination,
+  usePaginationState,
+} from '@/components/common/PaginationBar';
 import { TradeDocumentModal } from '@/features/trade/TradeDocumentModal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
+import { COMPACT_INPUT_CLASS, COMPACT_SELECT_CLASS } from '@/hooks/useKeyboardFormNav';
 
 export interface TradingReportsPageProps {
   kind: 'profit' | 'salesSummary' | 'purchaseSummary' | 'recovery' | 'expenseDetail' | 'customerList';
@@ -89,6 +96,19 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
   }, []);
 
   const invalidDateRange = Boolean(kind !== 'customerList' && from && to && from > to);
+  const apiTotalCount =
+    kind === 'salesSummary'
+      ? salesReport?.totalCount ?? 0
+      : kind === 'purchaseSummary'
+        ? purchaseReport?.totalCount ?? 0
+        : 0;
+  const apiPagination = usePaginationState(
+    apiTotalCount,
+    `${kind}|${from}|${to}|${saleTypeFilter}|${contactFilter}|${search}`,
+    DEFAULT_PAGE_SIZE,
+  );
+  const apiPage =
+    kind === 'salesSummary' || kind === 'purchaseSummary' ? apiPagination.page : 1;
 
   React.useEffect(() => {
     if (invalidDateRange) return;
@@ -116,8 +136,8 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
           saleType: (saleTypeFilter as 'Retail' | 'Wholesale') || undefined,
           contactId: contactFilter || undefined,
           search: search.trim() || undefined,
-          page: 1,
-          pageSize: 200,
+          page: apiPage,
+          pageSize: DEFAULT_PAGE_SIZE,
         })
         .then((res) => {
           if (active && res.ok) setSalesReport(res.data);
@@ -128,8 +148,8 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
           ...range,
           contactId: contactFilter || undefined,
           search: search.trim() || undefined,
-          page: 1,
-          pageSize: 200,
+          page: apiPage,
+          pageSize: DEFAULT_PAGE_SIZE,
         })
         .then((res) => {
           if (active && res.ok) setPurchaseReport(res.data);
@@ -181,6 +201,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
     expenseAccountCode,
     selectedExpenseCode,
     invalidDateRange,
+    apiPage,
   ]);
 
   const contactById = React.useMemo(() => {
@@ -376,6 +397,31 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
     });
   }, [contacts, contactFilter, search]);
 
+  const prodProfRows = React.useMemo(
+    () => prodProfReport?.rows ?? [],
+    [prodProfReport],
+  );
+  const prodProfPagination = useClientPagination(
+    prodProfRows,
+    `profit|${from}|${to}|${categoryFilter}|${productFilter}`,
+  );
+  const recoveryPagination = useClientPagination(
+    recoveryRows,
+    `recovery|${from}|${to}|${contactFilter}|${search}`,
+  );
+  const expenseDirPagination = useClientPagination(
+    expenseDirectoryRows,
+    `expDir|${from}|${to}|${expenseAccountCode}|${search}`,
+  );
+  const expenseLinesPagination = useClientPagination(
+    expenseLines,
+    `expLines|${selectedExpenseCode ?? ''}|${from}|${to}|${search}`,
+  );
+  const customerListPagination = useClientPagination(
+    customerListRows,
+    `custList|${contactFilter}|${search}`,
+  );
+
   const routeKey =
     kind === 'profit'
       ? 'profit'
@@ -390,7 +436,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
               : 'customerList24';
   const title = t(`routes.${routeKey}`);
 
-  function buildExportPayload(): ReportExportPayload {
+  async function buildExportPayload(): Promise<ReportExportPayload> {
     const businessName = settings?.businessName ?? 'iSysware ERP';
     const periodLabel =
       kind === 'customerList'
@@ -421,6 +467,74 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
     }
 
     if (kind === 'salesSummary' || kind === 'purchaseSummary') {
+      const range = { fromDate: from || undefined, toDate: to || undefined };
+      let exportDocs = tradeDocs;
+      if (kind === 'salesSummary' && salesReport && salesReport.totalCount > salesReport.rows.length) {
+        const collected: SalesSummaryReport['rows'] = [];
+        let p = 1;
+        let expected = salesReport.totalCount;
+        while (collected.length < expected) {
+          const res = await erpService.getSalesSummaryReport({
+            ...range,
+            saleType: (saleTypeFilter as 'Retail' | 'Wholesale') || undefined,
+            contactId: contactFilter || undefined,
+            search: search.trim() || undefined,
+            page: p,
+            pageSize: 200,
+          });
+          if (!res.ok || res.data.rows.length === 0) break;
+          collected.push(...res.data.rows);
+          expected = res.data.totalCount;
+          p += 1;
+        }
+        if (collected.length > 0) {
+          exportDocs = collected.map((r) => ({
+            doc: {
+              id: r.id,
+              ref: r.ref,
+              date: r.date,
+              saleType: (r.saleType as 'Retail' | 'Wholesale') ?? undefined,
+              contactId: r.contactId ?? '',
+              printName: '',
+              totalPaisa: r.totalPaisa,
+              paidPaisa: r.paidPaisa,
+            },
+            paidThroughEndDate: r.paidPaisa,
+          }));
+        }
+      } else if (kind === 'purchaseSummary' && purchaseReport && purchaseReport.totalCount > purchaseReport.rows.length) {
+        const collected: PurchaseSummaryReport['rows'] = [];
+        let p = 1;
+        let expected = purchaseReport.totalCount;
+        while (collected.length < expected) {
+          const res = await erpService.getPurchaseSummaryReport({
+            ...range,
+            contactId: contactFilter || undefined,
+            search: search.trim() || undefined,
+            page: p,
+            pageSize: 200,
+          });
+          if (!res.ok || res.data.rows.length === 0) break;
+          collected.push(...res.data.rows);
+          expected = res.data.totalCount;
+          p += 1;
+        }
+        if (collected.length > 0) {
+          exportDocs = collected.map((r) => ({
+            doc: {
+              id: r.id,
+              ref: r.ref,
+              date: r.date,
+              saleType: undefined,
+              contactId: r.contactId ?? '',
+              printName: '',
+              totalPaisa: r.totalPaisa,
+              paidPaisa: r.paidPaisa,
+            },
+            paidThroughEndDate: r.paidPaisa,
+          }));
+        }
+      }
       const cols: ExportColumnDef[] = [
         { label: t('reports.sourceInvoiceRef'), kind: 'text' },
         { label: t('common.date'), kind: 'text' },
@@ -434,13 +548,13 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
           ? salesReport.totals.grossSalesPaisa - salesReport.totals.discountsPaisa + salesReport.totals.chargesPaisa
           : kind === 'purchaseSummary' && purchaseReport
             ? purchaseReport.totals.netPurchasesPaisa + purchaseReport.totals.returnsPaisa
-            : tradeDocs.reduce((a, x) => a + x.doc.totalPaisa, 0);
+            : exportDocs.reduce((a, x) => a + x.doc.totalPaisa, 0);
       const totalPaid =
         kind === 'salesSummary' && salesReport
           ? salesReport.totals.paidPaisa
           : kind === 'purchaseSummary' && purchaseReport
             ? purchaseReport.totals.paidPaisa
-            : tradeDocs.reduce((a, x) => a + x.paidThroughEndDate, 0);
+            : exportDocs.reduce((a, x) => a + x.paidThroughEndDate, 0);
       return {
         title,
         businessName,
@@ -450,7 +564,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
         sections: [
           {
             columns: cols,
-            rows: tradeDocs.map(({ doc, paidThroughEndDate }) => {
+            rows: exportDocs.map(({ doc, paidThroughEndDate }) => {
               const c = contactById.get(doc.contactId);
               const name = c ? (isUrdu && c.nameUr ? c.nameUr : c.name) : doc.printName || t('sale.walkIn');
               return [
@@ -633,8 +747,9 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
   }
 
   return (
-    <div>
+    <div className="flex flex-col lg:h-full lg:min-h-0">
       <PageHeader
+        compact
         title={title}
         subtitle={
           kind === 'profit'
@@ -646,7 +761,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                 : t(`routeSummaries.${routeKey}`)
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {kind === 'expenseDetail' && selectedExpenseCode ? (
               <Button
                 type="button"
@@ -668,30 +783,35 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
         }
       />
 
-      <Panel title={selectedExpenseCode ? `${selectedExpenseCode} · ${expenseAccounts.find((a) => a.code === selectedExpenseCode)?.name ?? ''}` : title}>
-        <div className="space-y-4">
+      <Panel
+        compact
+        title={selectedExpenseCode ? `${selectedExpenseCode} · ${expenseAccounts.find((a) => a.code === selectedExpenseCode)?.name ?? ''}` : title}
+        className="mb-0 flex min-h-0 flex-1 flex-col"
+        bodyClassName="flex min-h-0 flex-1 flex-col gap-2 p-2.5"
+      >
+        <div className="shrink-0">
           {kind === 'profit' ? (
-            <div className="flex flex-wrap items-end gap-4">
-              <div className="grid min-w-[150px] gap-1.5">
-                <Label>{t('common.from')}</Label>
-                <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <div data-kb-nav="true" className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+              <div className="flex items-center gap-1.5">
+                <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('common.from')}</Label>
+                <Input type="date" className={`${COMPACT_INPUT_CLASS} w-[126px]`} value={from} onChange={(e) => setFrom(e.target.value)} />
               </div>
-              <div className="grid min-w-[150px] gap-1.5">
-                <Label>{t('common.to')}</Label>
-                <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+              <div className="flex items-center gap-1.5">
+                <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('common.to')}</Label>
+                <Input type="date" className={`${COMPACT_INPUT_CLASS} w-[126px]`} value={to} onChange={(e) => setTo(e.target.value)} />
               </div>
-              <div className="grid min-w-[160px] gap-1.5">
-                <Label>{t('products.category')}</Label>
-                <Select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+              <div className="flex items-center gap-1.5">
+                <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('products.category')}</Label>
+                <Select className={`${COMPACT_SELECT_CLASS} min-w-[130px] max-w-[190px]`} value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
                   <option value="">{t('reports.allRecords')}</option>
                   {Array.from(new Set(products.map((p) => p.category).filter(Boolean))).sort().map((cat) => (
                     <option key={cat} value={cat}>{cat}</option>
                   ))}
                 </Select>
               </div>
-              <div className="grid min-w-[180px] gap-1.5">
-                <Label>{t('reports.product')}</Label>
-                <Select value={productFilter} onChange={(e) => setProductFilter(e.target.value)}>
+              <div className="flex items-center gap-1.5">
+                <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('reports.product')}</Label>
+                <Select className={`${COMPACT_SELECT_CLASS} min-w-[150px] max-w-[220px]`} value={productFilter} onChange={(e) => setProductFilter(e.target.value)}>
                   <option value="">{t('reports.allRecords')}</option>
                   {products
                     .filter((p) => !categoryFilter || p.category === categoryFilter)
@@ -702,20 +822,20 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                     ))}
                 </Select>
               </div>
-              <div className="flex items-center gap-2">
-                <Button type="button" onClick={() => { setFrom(businessDate); setTo(businessDate); }}>
+              <div className="flex items-center gap-1.5">
+                <Button type="button" size="sm" onClick={() => { setFrom(businessDate); setTo(businessDate); }}>
                   {t('common.today')}
                 </Button>
-                <Button type="button" onClick={() => { setFrom(businessDate); setTo(businessDate); setCategoryFilter(''); setProductFilter(''); }}>
+                <Button type="button" size="sm" onClick={() => { setFrom(businessDate); setTo(businessDate); setCategoryFilter(''); setProductFilter(''); }}>
                   {t('common.resetFilters')}
                 </Button>
               </div>
             </div>
           ) : kind === 'customerList' ? (
-            <div className="flex flex-wrap items-end gap-4">
-              <div className="grid min-w-[200px] gap-1.5">
-                <Label>{t('sale.customer')}</Label>
-                <Select value={contactFilter} onChange={(e) => setContactFilter(e.target.value)}>
+            <div data-kb-nav="true" className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+              <div className="flex items-center gap-1.5">
+                <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('sale.customer')}</Label>
+                <Select className={`${COMPACT_SELECT_CLASS} min-w-[160px] max-w-[230px]`} value={contactFilter} onChange={(e) => setContactFilter(e.target.value)}>
                   <option value="">{t('reports.allRecords')}</option>
                   {contacts.filter((c) => c.isCustomer).map((c) => (
                     <option key={c.id} value={c.id}>
@@ -724,18 +844,19 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                   ))}
                 </Select>
               </div>
-              <div className="grid w-full min-w-[200px] sm:w-[250px] gap-1.5">
-                <Label>{t('common.search')}</Label>
-                <Input value={search} placeholder={t('common.searchPlaceholder')} onChange={(e) => setSearch(e.target.value)} />
+              <div className="flex min-w-[170px] flex-1 items-center gap-1.5 sm:max-w-[260px]">
+                <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('common.search')}</Label>
+                <Input className={COMPACT_INPUT_CLASS} value={search} placeholder={t('common.searchPlaceholder')} onChange={(e) => setSearch(e.target.value)} />
               </div>
-              <div className="flex items-center gap-2">
-                <Button type="button" onClick={() => { setContactFilter(''); setSearch(''); }}>
+              <div className="flex items-center gap-1.5">
+                <Button type="button" size="sm" onClick={() => { setContactFilter(''); setSearch(''); }}>
                   {t('common.resetFilters')}
                 </Button>
               </div>
             </div>
           ) : (
             <DateRangeFilter
+              compact
               from={from}
               to={to}
               search={search}
@@ -758,9 +879,9 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
               extraControls={
                 <>
                   {kind === 'salesSummary' || kind === 'purchaseSummary' || kind === 'recovery' ? (
-                    <div className="grid min-w-[185px] gap-1.5">
-                      <Label>{t('common.contact')}</Label>
-                      <Select value={contactFilter} onChange={(e) => setContactFilter(e.target.value)}>
+                    <div className="flex items-center gap-1.5">
+                      <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('common.contact')}</Label>
+                      <Select className={`${COMPACT_SELECT_CLASS} min-w-[150px] max-w-[210px]`} value={contactFilter} onChange={(e) => setContactFilter(e.target.value)}>
                         <option value="">{t('reports.allRecords')}</option>
                         {contacts
                           .filter((c) => (kind === 'purchaseSummary' ? c.isSupplier : c.isCustomer))
@@ -773,9 +894,9 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                     </div>
                   ) : null}
                   {kind === 'salesSummary' ? (
-                    <div className="grid min-w-[135px] gap-1.5">
-                      <Label>{t('sale.priceType')}</Label>
-                      <Select value={saleTypeFilter} onChange={(e) => setSaleTypeFilter(e.target.value)}>
+                    <div className="flex items-center gap-1.5">
+                      <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('sale.priceType')}</Label>
+                      <Select className={`${COMPACT_SELECT_CLASS} w-[112px]`} value={saleTypeFilter} onChange={(e) => setSaleTypeFilter(e.target.value)}>
                         <option value="">{t('reports.allRecords')}</option>
                         <option value="Retail">{t('sale.retail')}</option>
                         <option value="Wholesale">{t('sale.wholesale')}</option>
@@ -783,9 +904,9 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                     </div>
                   ) : null}
                   {kind === 'recovery' ? (
-                    <div className="grid min-w-[175px] gap-1.5">
-                      <Label>{t('purchase.paymentAccount')}</Label>
-                      <Select value={payAccountFilter} onChange={(e) => setPayAccountFilter(e.target.value)}>
+                    <div className="flex items-center gap-1.5">
+                      <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('purchase.paymentAccount')}</Label>
+                      <Select className={`${COMPACT_SELECT_CLASS} min-w-[140px] max-w-[200px]`} value={payAccountFilter} onChange={(e) => setPayAccountFilter(e.target.value)}>
                         <option value="">{t('reports.allRecords')}</option>
                         {cashBankAccounts.map((a) => (
                           <option key={a.code} value={a.code}>
@@ -796,9 +917,9 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                     </div>
                   ) : null}
                   {kind === 'expenseDetail' && !selectedExpenseCode ? (
-                    <div className="grid min-w-[185px] gap-1.5">
-                      <Label>{t('payments.expenseAccount')}</Label>
-                      <Select value={expenseAccountCode} onChange={(e) => setExpenseAccountCode(e.target.value)}>
+                    <div className="flex items-center gap-1.5">
+                      <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{t('payments.expenseAccount')}</Label>
+                      <Select className={`${COMPACT_SELECT_CLASS} min-w-[150px] max-w-[210px]`} value={expenseAccountCode} onChange={(e) => setExpenseAccountCode(e.target.value)}>
                         <option value="">{t('reports.allRecords')}</option>
                         {expenseAccounts.map((a) => (
                           <option key={a.code} value={a.code}>
@@ -812,17 +933,18 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
               }
             />
           )}
+        </div>
 
-          {invalidDateRange ? (
-            <div className="rounded-[6px] border border-danger/30 bg-[#fef2f2] p-3 text-[13px] font-medium text-danger">
-              {t('reports.invalidDateRange')}
-            </div>
-          ) : loading ? (
-            <div className="py-10 text-center text-[13px] text-muted">{t('common.loading')}</div>
-          ) : kind === 'profit' ? (
-            <div className="space-y-6">
-              <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
-                <table className="w-full border-collapse text-[13px]">
+        {invalidDateRange ? (
+          <div className="rounded-[6px] border border-danger/30 bg-[#fef2f2] p-2.5 text-[12.5px] font-medium text-danger">
+            {t('reports.invalidDateRange')}
+          </div>
+        ) : loading ? (
+          <div className="py-10 text-center text-[13px] text-muted">{t('common.loading')}</div>
+        ) : kind === 'profit' ? (
+          <div className="flex min-h-0 flex-1 flex-col gap-2">
+            <div className="erp-table-scroll thin-scroll shrink-0 rounded-[6px] border border-line lg:max-h-[44%]">
+              <table className="w-full border-collapse text-[12.5px]">
                   <thead>
                     <tr className="bg-table-head text-table-head-text">
                       <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('reports.statementLine')}</th>
@@ -846,11 +968,11 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
               </div>
 
               {prodProfReport ? (
-                <div className="space-y-2">
-                  <h3 className="text-[13px] font-semibold text-ink">
+                <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+                  <h3 className="shrink-0 text-[12.5px] font-semibold text-ink">
                     {t('reports.productProfitabilityTitle', 'Product & Category Profitability (FIFO Gross Margin)')}
                   </h3>
-                  <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
+                  <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
                     <table className="w-full border-collapse text-[12.5px]">
                       <thead>
                         <tr className="bg-table-head text-table-head-text">
@@ -873,7 +995,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                             </td>
                           </tr>
                         ) : (
-                          prodProfReport.rows.map((r) => (
+                          prodProfPagination.pageRows.map((r) => (
                             <tr key={r.productId} className="border-t border-line-soft even:bg-row-alt">
                               <td className="px-3 py-2 font-medium">{`${r.sku} · ${isUrdu && r.nameUr ? r.nameUr : r.name}`}</td>
                               <td className="px-3 py-2 text-muted">{r.category}</td>
@@ -909,11 +1031,17 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                       ) : null}
                     </table>
                   </div>
+                  <PaginationBar
+                    page={prodProfPagination.page}
+                    pageSize={prodProfPagination.pageSize}
+                    totalCount={prodProfRows.length}
+                    onPageChange={prodProfPagination.setPage}
+                  />
                 </div>
               ) : null}
             </div>
           ) : kind === 'salesSummary' || kind === 'purchaseSummary' ? (
-            <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
+            <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
               <table className="w-full border-collapse text-[12.5px]">
                 <thead>
                   <tr className="bg-table-head text-table-head-text">
@@ -998,7 +1126,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
               </table>
             </div>
           ) : kind === 'recovery' ? (
-            <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
+            <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
               <table className="w-full border-collapse text-[12.5px]">
                 <thead>
                   <tr className="bg-table-head text-table-head-text">
@@ -1018,7 +1146,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                       <td colSpan={8} className="px-3 py-6 text-center text-muted">{t('common.noRecords')}</td>
                     </tr>
                   ) : (
-                    recoveryRows.map((r) => (
+                    recoveryPagination.pageRows.map((r) => (
                       <tr key={r.key} className="border-t border-line-soft even:bg-row-alt hover:bg-brand-tint/50">
                         <td className="px-3 py-2.5 font-medium text-ink">{r.name}</td>
                         <td className="px-3 py-2.5 text-muted">{r.address}</td>
@@ -1055,7 +1183,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
               </table>
             </div>
           ) : kind === 'expenseDetail' && !selectedExpenseCode ? (
-            <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
+            <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
               <table className="w-full border-collapse text-[12.5px]">
                 <thead>
                   <tr className="bg-table-head text-table-head-text">
@@ -1068,7 +1196,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {expenseDirectoryRows.map((r) => (
+                  {expenseDirPagination.pageRows.map((r) => (
                     <tr key={r.account.code} className="border-t border-line-soft even:bg-row-alt hover:bg-brand-tint/50">
                       <td className="whitespace-nowrap px-3 py-2.5 font-medium text-ink"><bdi className="num-ltr">{r.account.code}</bdi></td>
                       <td className="px-3 py-2.5">{r.account.name}</td>
@@ -1108,7 +1236,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
               </table>
             </div>
           ) : kind === 'expenseDetail' ? (
-            <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
+            <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
               <table className="w-full border-collapse text-[12.5px]">
                 <thead>
                   <tr className="bg-table-head text-table-head-text">
@@ -1128,7 +1256,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                       <td colSpan={8} className="px-3 py-6 text-center text-muted">{t('common.noRecords')}</td>
                     </tr>
                   ) : (
-                    expenseLines.map((r) => (
+                    expenseLinesPagination.pageRows.map((r) => (
                       <tr key={r.id} className="border-t border-line-soft even:bg-row-alt hover:bg-brand-tint/50">
                         <td className="whitespace-nowrap px-3 py-2.5 font-medium text-ink"><bdi className="num-ltr">{r.accountCode}</bdi></td>
                         <td className="num whitespace-nowrap px-3 py-2.5"><bdi dir="ltr">{r.date}</bdi></td>
@@ -1157,7 +1285,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
               </table>
             </div>
           ) : (
-            <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
+            <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
               <table className="w-full border-collapse text-[12.5px]">
                 <thead>
                   <tr className="bg-table-head text-table-head-text">
@@ -1167,7 +1295,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {customerListRows.map((c) => (
+                  {customerListPagination.pageRows.map((c) => (
                     <tr key={c.id} className="border-t border-line-soft even:bg-row-alt hover:bg-brand-tint/50">
                       <td className="px-3 py-2.5 font-medium text-ink">
                         <div>{isUrdu && c.nameUr ? c.nameUr : c.name}</div>
@@ -1181,7 +1309,44 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
               </table>
             </div>
           )}
-        </div>
+        {!invalidDateRange && !loading ? (
+          kind === 'salesSummary' || kind === 'purchaseSummary' ? (
+            <PaginationBar
+              page={apiPagination.page}
+              pageSize={DEFAULT_PAGE_SIZE}
+              totalCount={apiTotalCount}
+              onPageChange={apiPagination.setPage}
+            />
+          ) : kind === 'recovery' ? (
+            <PaginationBar
+              page={recoveryPagination.page}
+              pageSize={recoveryPagination.pageSize}
+              totalCount={recoveryRows.length}
+              onPageChange={recoveryPagination.setPage}
+            />
+          ) : kind === 'expenseDetail' && !selectedExpenseCode ? (
+            <PaginationBar
+              page={expenseDirPagination.page}
+              pageSize={expenseDirPagination.pageSize}
+              totalCount={expenseDirectoryRows.length}
+              onPageChange={expenseDirPagination.setPage}
+            />
+          ) : kind === 'expenseDetail' ? (
+            <PaginationBar
+              page={expenseLinesPagination.page}
+              pageSize={expenseLinesPagination.pageSize}
+              totalCount={expenseLines.length}
+              onPageChange={expenseLinesPagination.setPage}
+            />
+          ) : kind === 'customerList' ? (
+            <PaginationBar
+              page={customerListPagination.page}
+              pageSize={customerListPagination.pageSize}
+              totalCount={customerListRows.length}
+              onPageChange={customerListPagination.setPage}
+            />
+          ) : null
+        ) : null}
       </Panel>
 
       <TradeDocumentModal

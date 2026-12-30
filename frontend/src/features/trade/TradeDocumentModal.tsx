@@ -46,23 +46,25 @@ export function TradeDocumentModal({
   onOpenChange,
   onRequestReturn,
   initialReturnId,
-  initialFormat = 'A5',
+  initialFormat,
 }: TradeDocumentModalProps) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const settings = useAppStore((s) => s.settings);
   const session = useAppStore((s) => s.session);
   const isUrdu = i18n.language === 'ur';
-  const [viewFormat, setViewFormat] = React.useState<InvoicePrintFormat>(initialFormat);
+  const resolvedDefaultFormat: InvoicePrintFormat =
+    initialFormat ?? (doc?.kind === 'purchase' ? '80mm' : 'A5');
+  const [viewFormat, setViewFormat] = React.useState<InvoicePrintFormat>(resolvedDefaultFormat);
   const [selectedReturnId, setSelectedReturnId] = React.useState<string>(initialReturnId ?? '');
   const [historyOpen, setHistoryOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (open) {
-      setViewFormat(initialFormat);
+      setViewFormat(initialFormat ?? (doc?.kind === 'purchase' ? '80mm' : 'A5'));
       setSelectedReturnId(initialReturnId ?? '');
     }
-  }, [doc?.id, open, initialReturnId, initialFormat]);
+  }, [doc?.id, doc?.kind, open, initialReturnId, initialFormat]);
 
   if (!doc) return null;
 

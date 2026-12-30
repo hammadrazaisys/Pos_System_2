@@ -11,6 +11,7 @@ import { Panel } from '@/components/common/Panel';
 import { FormField } from '@/components/common/FormField';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { COMPACT_INPUT_CLASS } from '@/hooks/useKeyboardFormNav';
 
 export function CompanyProfilePage() {
   const { t } = useTranslation();
@@ -92,77 +93,108 @@ export function CompanyProfilePage() {
   };
 
   return (
-    <div>
-      <PageHeader title={t('company.title')} subtitle={t('company.subtitle')} />
+    <div className="flex flex-col lg:h-full lg:min-h-0">
+      <PageHeader compact title={t('company.title')} subtitle={t('company.subtitle')} />
 
-      <Panel title={t('company.panelTitle')} padded>
-        <form onSubmit={handleSubmit(onSubmit)} className="mx-auto max-w-[1040px]" noValidate>
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_220px]">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <Panel compact title={t('company.panelTitle')} className="mb-0 shrink-0">
+        <form onSubmit={handleSubmit(onSubmit)} noValidate>
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
               <FormField
+                compact
                 label={t('company.businessName')}
                 htmlFor="company-name"
                 required
                 error={errors.businessName?.message ? t(errors.businessName.message) : undefined}
               >
-                <Input id="company-name" {...register('businessName')} />
+                <Input id="company-name" className={COMPACT_INPUT_CLASS} {...register('businessName')} />
               </FormField>
 
               <FormField
+                compact
                 label={t('company.businessNameUr')}
                 htmlFor="company-name-ur"
                 error={
                   errors.businessNameUr?.message ? t(errors.businessNameUr.message) : undefined
                 }
               >
-                <Input id="company-name-ur" dir="rtl" {...register('businessNameUr')} />
+                <Input id="company-name-ur" dir="rtl" className={COMPACT_INPUT_CLASS} {...register('businessNameUr')} />
               </FormField>
 
               <FormField
+                compact
                 label={t('company.address')}
                 htmlFor="company-address"
                 error={errors.address?.message ? t(errors.address.message) : undefined}
               >
-                <Input id="company-address" {...register('address')} />
+                <Input id="company-address" className={COMPACT_INPUT_CLASS} {...register('address')} />
               </FormField>
 
               <FormField
+                compact
                 label={t('company.addressUr')}
                 htmlFor="company-address-ur"
                 error={errors.addressUr?.message ? t(errors.addressUr.message) : undefined}
               >
-                <Input id="company-address-ur" dir="rtl" {...register('addressUr')} />
+                <Input id="company-address-ur" dir="rtl" className={COMPACT_INPUT_CLASS} {...register('addressUr')} />
               </FormField>
 
               <FormField
+                compact
                 label={t('company.phone')}
                 htmlFor="company-phone"
                 error={errors.phone?.message ? t(errors.phone.message) : undefined}
               >
-                <Input id="company-phone" type="tel" {...register('phone')} />
+                <Input id="company-phone" type="tel" className={COMPACT_INPUT_CLASS} {...register('phone')} />
               </FormField>
 
               <FormField
+                compact
                 label={t('company.email')}
                 htmlFor="company-email"
                 error={errors.email?.message ? t(errors.email.message) : undefined}
               >
-                <Input id="company-email" type="email" {...register('email')} />
+                <Input id="company-email" type="email" className={COMPACT_INPUT_CLASS} {...register('email')} />
               </FormField>
+
+              <div className="mt-1 flex items-center gap-2 md:col-span-2">
+                <Button type="submit" size="sm" variant="primary" disabled={isSubmitting}>
+                  {t('common.save')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    if (settings) {
+                      reset({
+                        businessName: settings.businessName,
+                        businessNameUr: settings.businessNameUr,
+                        address: settings.address,
+                        addressUr: settings.addressUr,
+                        phone: settings.phone,
+                        email: settings.email,
+                        logoDataUrl: settings.logoDataUrl,
+                      });
+                    }
+                  }}
+                >
+                  {t('common.cancel')}
+                </Button>
+              </div>
             </div>
 
-            <div className="grid gap-2">
-              <span className="text-[12.5px] font-medium text-ink">{t('company.logoLabel')}</span>
-              <div className="flex min-h-[128px] items-center justify-center rounded-[7px] border border-line bg-brand-tint p-3">
+            <div className="grid gap-1.5">
+              <span className="text-[11.5px] font-medium text-ink">{t('company.logoLabel')}</span>
+              <div className="flex min-h-[108px] items-center justify-center rounded-[7px] border border-line bg-brand-tint p-2.5">
                 {currentLogo ? (
                   <img
                     src={currentLogo}
                     alt={t('company.logoLabel')}
-                    className="erp-logo-unframed max-h-[88px] max-w-[180px]"
+                    className="erp-logo-unframed max-h-[80px] max-w-[180px]"
                   />
                 ) : (
-                  <div className="flex flex-col items-center gap-1.5 text-center text-[12px] text-muted">
-                    <ImageOff className="h-5 w-5" />
+                  <div className="flex flex-col items-center gap-1 text-center text-[11.5px] text-muted">
+                    <ImageOff className="h-4 w-4" />
                     <span>{t('company.noLogo')}</span>
                   </div>
                 )}
@@ -175,7 +207,7 @@ export function CompanyProfilePage() {
                 className="sr-only"
                 id="company-logo-input"
               />
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 <Button
                   type="button"
                   size="sm"
@@ -191,9 +223,9 @@ export function CompanyProfilePage() {
                   </Button>
                 ) : null}
               </div>
-              <span className="text-[11px] leading-snug text-muted">{t('company.logoHint')}</span>
+              <span className="text-[10.5px] leading-snug text-muted">{t('company.logoHint')}</span>
               {logoError ? (
-                <span role="alert" className="text-[12px] text-danger">
+                <span role="alert" className="text-[11.5px] text-danger">
                   {logoError}
                 </span>
               ) : null}
@@ -201,34 +233,10 @@ export function CompanyProfilePage() {
           </div>
 
           {submitError ? (
-            <div role="alert" className="mt-3 text-[12px] font-medium text-danger">
+            <div role="alert" className="mt-2 text-[12px] font-medium text-danger">
               {submitError}
             </div>
           ) : null}
-
-          <div className="mt-5 flex items-center gap-2.5">
-            <Button type="submit" variant="primary" disabled={isSubmitting}>
-              {t('common.save')}
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                if (settings) {
-                  reset({
-                    businessName: settings.businessName,
-                    businessNameUr: settings.businessNameUr,
-                    address: settings.address,
-                    addressUr: settings.addressUr,
-                    phone: settings.phone,
-                    email: settings.email,
-                    logoDataUrl: settings.logoDataUrl,
-                  });
-                }
-              }}
-            >
-              {t('common.cancel')}
-            </Button>
-          </div>
         </form>
       </Panel>
     </div>

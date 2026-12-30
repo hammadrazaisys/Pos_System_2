@@ -17,6 +17,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { Panel } from '@/components/common/Panel';
 import { DateRangeFilter } from '@/components/common/DateRangeFilter';
 import { ReportExportBar } from '@/components/common/ReportExportBar';
+import { PaginationBar, useClientPagination } from '@/components/common/PaginationBar';
 import { Select } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
@@ -165,6 +166,12 @@ export function GeneralLedgerPage({ mode }: GeneralLedgerPageProps) {
     };
   }, [ledgerReport, invalidDateRange, search]);
 
+  const dirPagination = useClientPagination(directoryRows, `${mode}|${to}|${search}`);
+  const stmtPagination = useClientPagination(
+    statementData.rows,
+    `${mode}|${selectedCode}|${from}|${to}|${search}`,
+  );
+
   async function openVoucherModal(entryId: string) {
     const res = await erpService.listJournalEntries();
     if (res.ok) {
@@ -309,9 +316,9 @@ export function GeneralLedgerPage({ mode }: GeneralLedgerPageProps) {
             }}
             extraControls={
               mode === 'cashbook' ? (
-                <div className="grid min-w-[220px] gap-1.5">
-                  <Label>{t('accounts.accountName')}</Label>
-                  <Select value={targetCode} onChange={(e) => setSelectedCode(e.target.value)}>
+                <div className="flex items-center gap-1.5">
+                  <Label className="shrink-0 whitespace-nowrap">{t('accounts.accountName')}</Label>
+                  <Select className="min-w-[180px]" value={targetCode} onChange={(e) => setSelectedCode(e.target.value)}>
                     {accounts
                       .filter(
                         (a) =>
@@ -329,9 +336,9 @@ export function GeneralLedgerPage({ mode }: GeneralLedgerPageProps) {
                   </Select>
                 </div>
               ) : mode === 'gl' && activeAccount ? (
-                <div className="grid min-w-[200px] gap-1.5">
-                  <Label>{t('common.contact')}</Label>
-                  <Select value={contactFilter} onChange={(e) => setContactFilter(e.target.value)}>
+                <div className="flex items-center gap-1.5">
+                  <Label className="shrink-0 whitespace-nowrap">{t('common.contact')}</Label>
+                  <Select className="min-w-[170px]" value={contactFilter} onChange={(e) => setContactFilter(e.target.value)}>
                     <option value="">{t('reports.allContacts')}</option>
                     {contacts.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -369,7 +376,7 @@ export function GeneralLedgerPage({ mode }: GeneralLedgerPageProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {directoryRows.map((row) => (
+                  {dirPagination.pageRows.map((row) => (
                     <tr key={row.account.code} className="border-t border-line-soft even:bg-row-alt hover:bg-brand-tint/50">
                       <td className="whitespace-nowrap px-3 py-2.5 font-medium text-ink">
                         <bdi className="num-ltr">{row.account.code}</bdi>
@@ -414,20 +421,31 @@ export function GeneralLedgerPage({ mode }: GeneralLedgerPageProps) {
                   <tr className="border-t border-line-soft bg-brand-tint/60 font-medium text-ink">
                     <td className="px-3 py-2.5">—</td>
                     <td className="px-3 py-2.5">—</td>
-                    <td className="px-3 py-2.5">{t('accounts.balanceForward')}</td>
-                    <td className="num whitespace-nowrap px-3 py-2.5 text-end">
-                      <bdi dir="ltr">{formatPaisa(0)}</bdi>
+                    <td className="px-3 py-2.5">
+                      {stmtPagination.startIndex === 0
+                        ? t('accounts.balanceForward')
+                        : t('pagination.broughtForward', 'Brought forward (prior page)')}
                     </td>
                     <td className="num whitespace-nowrap px-3 py-2.5 text-end">
                       <bdi dir="ltr">{formatPaisa(0)}</bdi>
                     </td>
                     <td className="num whitespace-nowrap px-3 py-2.5 text-end">
-                      <bdi dir="ltr">{formatAccountSignedPaisa(statementData.openingPaisa)}</bdi>
+                      <bdi dir="ltr">{formatPaisa(0)}</bdi>
+                    </td>
+                    <td className="num whitespace-nowrap px-3 py-2.5 text-end">
+                      <bdi dir="ltr">
+                        {formatAccountSignedPaisa(
+                          stmtPagination.startIndex === 0
+                            ? statementData.openingPaisa
+                            : statementData.rows[stmtPagination.startIndex - 1]?.runningSignedPaisa ??
+                                statementData.openingPaisa,
+                        )}
+                      </bdi>
                     </td>
                     <td className="px-3 py-2.5 text-center">—</td>
                   </tr>
-                  {statementData.rows.map((row, idx) => (
-                    <tr key={`${row.entryId}-${idx}`} className="border-t border-line-soft even:bg-row-alt hover:bg-brand-tint/50">
+                  {stmtPagination.pageRows.map((row, idx) => (
+                    <tr key={`${row.entryId}-${stmtPagination.startIndex + idx}`} className="border-t border-line-soft even:bg-row-alt hover:bg-brand-tint/50">
                       <td className="num whitespace-nowrap px-3 py-2.5">
                         <bdi dir="ltr">{row.date}</bdi>
                       </td>
@@ -472,6 +490,23 @@ export function GeneralLedgerPage({ mode }: GeneralLedgerPageProps) {
               </table>
             </div>
           )}
+          {!invalidDateRange && !loading ? (
+            mode === 'gl' && !activeAccount ? (
+              <PaginationBar
+                page={dirPagination.page}
+                pageSize={dirPagination.pageSize}
+                totalCount={directoryRows.length}
+                onPageChange={dirPagination.setPage}
+              />
+            ) : (
+              <PaginationBar
+                page={stmtPagination.page}
+                pageSize={stmtPagination.pageSize}
+                totalCount={statementData.rows.length}
+                onPageChange={stmtPagination.setPage}
+              />
+            )
+          ) : null}
         </div>
       </Panel>
 

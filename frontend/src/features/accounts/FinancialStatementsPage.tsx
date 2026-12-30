@@ -439,12 +439,13 @@ export function FinancialStatementsPage({ kind }: FinancialStatementsPageProps) 
   const qDetailed = search.trim().toLowerCase();
 
   return (
-    <div>
+    <div className="flex flex-col lg:h-full lg:min-h-0">
       <PageHeader
+        compact
         title={title}
         subtitle={subtitle}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {kind === 'tb' ? (
               <Badge variant={tbReport.isBalanced ? 'paid' : 'danger'}>
                 {tbReport.isBalanced ? t('accounts.balancedEquation') : t('accounts.unbalanced')}
@@ -464,9 +465,15 @@ export function FinancialStatementsPage({ kind }: FinancialStatementsPageProps) 
         }
       />
 
-      <Panel title={title}>
-        <div className="space-y-4">
+      <Panel
+        compact
+        title={title}
+        className="mb-0 flex min-h-0 flex-1 flex-col"
+        bodyClassName="flex min-h-0 flex-1 flex-col gap-2 p-2.5"
+      >
+        <div className="shrink-0">
           <DateRangeFilter
+            compact
             from={from}
             to={to}
             search={search}
@@ -484,15 +491,16 @@ export function FinancialStatementsPage({ kind }: FinancialStatementsPageProps) 
               setSearch('');
             }}
           />
+        </div>
 
-          {invalidDateRange ? (
-            <div className="rounded-[6px] border border-danger/30 bg-[#fef2f2] p-3 text-[13px] font-medium text-danger">
-              {t('reports.invalidDateRange')}
-            </div>
-          ) : loading ? (
-            <div className="py-10 text-center text-[13px] text-muted">{t('common.loading')}</div>
-          ) : kind === 'tb' ? (
-            <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
+        {invalidDateRange ? (
+          <div className="rounded-[6px] border border-danger/30 bg-[#fef2f2] p-2.5 text-[12.5px] font-medium text-danger">
+            {t('reports.invalidDateRange')}
+          </div>
+        ) : loading ? (
+          <div className="py-10 text-center text-[13px] text-muted">{t('common.loading')}</div>
+        ) : kind === 'tb' ? (
+          <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
               <table className="w-full border-collapse text-[12.5px]">
                 <thead>
                   <tr className="bg-table-head text-table-head-text">
@@ -536,15 +544,15 @@ export function FinancialStatementsPage({ kind }: FinancialStatementsPageProps) 
               </table>
             </div>
           ) : !showDetails ? (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-line bg-brand-tint px-3.5 py-2 text-[12.5px]">
+            <div className="flex min-h-0 flex-1 flex-col gap-2">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-[6px] border border-line bg-brand-tint px-3 py-1.5 text-[12px]">
                 <span className="font-medium text-ink">{asOfLabel}</span>
                 <span className="font-semibold text-table-head-text">
                   {bsReport.isBalanced ? t('accounts.balancedEquation') : t('accounts.notBalanced')}
                 </span>
               </div>
 
-              <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
+              <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
                 <table className="w-full border-collapse text-[13px]">
                   <thead>
                     <tr className="bg-table-head text-table-head-text">
@@ -666,7 +674,7 @@ export function FinancialStatementsPage({ kind }: FinancialStatementsPageProps) 
               </div>
             </div>
           ) : (
-            <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
+            <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
               <table className="w-full border-collapse text-[12.5px]">
                 <thead>
                   <tr className="bg-table-head text-table-head-text">
@@ -757,7 +765,6 @@ export function FinancialStatementsPage({ kind }: FinancialStatementsPageProps) 
               </table>
             </div>
           )}
-        </div>
       </Panel>
     </div>
   );

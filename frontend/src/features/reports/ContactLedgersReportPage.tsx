@@ -29,6 +29,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { Panel } from '@/components/common/Panel';
 import { DateRangeFilter } from '@/components/common/DateRangeFilter';
 import { ReportExportBar } from '@/components/common/ReportExportBar';
+import { PaginationBar, useClientPagination } from '@/components/common/PaginationBar';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -36,6 +37,7 @@ import { TradeDocumentModal } from '@/features/trade/TradeDocumentModal';
 import { JournalVoucherModal } from '@/features/accounts/JournalVoucherModal';
 import { BankDetailsModal } from '@/features/master/BankDetailsModal';
 import { LedgerPaymentModal } from './LedgerPaymentModal';
+import { COMPACT_SELECT_CLASS } from '@/hooks/useKeyboardFormNav';
 
 export interface ContactLedgersReportPageProps {
   role: 'client' | 'supplier' | 'party' | 'employee';
@@ -566,6 +568,15 @@ export function ContactLedgersReportPage({ role }: ContactLedgersReportPageProps
     return { openingPaisa, closingPaisa, periodDrPaisa, periodCrPaisa, rows };
   }, [selectedEntityId, invalidDateRange, role, employeeLedger, activeContactLedger, search, t]);
 
+  const directoryPagination = useClientPagination(
+    directoryRows,
+    `${role}|${from}|${to}|${search}|${entityFilter}`,
+  );
+  const detailPagination = useClientPagination(
+    detailStatement.rows,
+    `${role}|${selectedEntityId ?? ''}|${from}|${to}|${search}`,
+  );
+
   const routeKey =
     role === 'client'
       ? 'clientLedger'
@@ -1010,12 +1021,13 @@ export function ContactLedgersReportPage({ role }: ContactLedgersReportPageProps
   };
 
   return (
-    <div>
+    <div className="flex flex-col lg:h-full lg:min-h-0">
       <PageHeader
+        compact
         title={title}
         subtitle={selectedPerson ? t('reports.readOnlyLedgerSubtitle') : t('reports.selectLedgerPrompt')}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {selectedPerson ? (
               <Button type="button" size="sm" onClick={backToDirectory}>
                 {t('reports.backToList')}
@@ -1027,9 +1039,16 @@ export function ContactLedgersReportPage({ role }: ContactLedgersReportPageProps
       />
 
       {!selectedPerson ? (
-        <Panel title={title}>
-          <div className="space-y-4">
+        <Panel
+          compact
+          title={title}
+          actions={<span className="num text-[11px] font-medium text-muted">{directoryRows.length}</span>}
+          className="mb-0 flex min-h-0 flex-1 flex-col"
+          bodyClassName="flex min-h-0 flex-1 flex-col gap-2 p-2.5"
+        >
+          <div className="shrink-0">
             <DateRangeFilter
+              compact
               from={from}
               to={to}
               search={search}
@@ -1048,9 +1067,9 @@ export function ContactLedgersReportPage({ role }: ContactLedgersReportPageProps
                 setEntityFilter('');
               }}
               extraControls={
-                <div className="grid min-w-[210px] gap-1.5">
-                  <Label>{role === 'employee' ? t('reports.employee') : t('common.contact')}</Label>
-                  <Select value={entityFilter} onChange={(e) => setEntityFilter(e.target.value)}>
+                <div className="flex items-center gap-1.5">
+                  <Label className="shrink-0 whitespace-nowrap text-[11.5px] leading-tight">{role === 'employee' ? t('reports.employee') : t('common.contact')}</Label>
+                  <Select className={`${COMPACT_SELECT_CLASS} min-w-[160px] max-w-[230px]`} value={entityFilter} onChange={(e) => setEntityFilter(e.target.value)}>
                     <option value="">{t('reports.allRecords')}</option>
                     {people.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -1061,11 +1080,12 @@ export function ContactLedgersReportPage({ role }: ContactLedgersReportPageProps
                 </div>
               }
             />
+          </div>
 
-            {loading ? (
-              <div className="py-10 text-center text-[13px] text-muted">{t('common.loading')}</div>
-            ) : (
-              <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
+          {loading ? (
+            <div className="py-10 text-center text-[13px] text-muted">{t('common.loading')}</div>
+          ) : (
+            <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
                 <table className="w-full border-collapse text-[12.5px]">
                   <thead>
                     <tr className="bg-table-head text-table-head-text">
@@ -1086,7 +1106,7 @@ export function ContactLedgersReportPage({ role }: ContactLedgersReportPageProps
                         </td>
                       </tr>
                     ) : (
-                      directoryRows.map((row) => {
+                      directoryPagination.pageRows.map((row) => {
                         const posParts = getPositionParts(row.netPositionPaisa, posLabels);
                         return (
                           <tr
@@ -1159,54 +1179,68 @@ export function ContactLedgersReportPage({ role }: ContactLedgersReportPageProps
                 </table>
               </div>
             )}
-          </div>
+          {!loading ? (
+            <PaginationBar
+              page={directoryPagination.page}
+              pageSize={directoryPagination.pageSize}
+              totalCount={directoryRows.length}
+              onPageChange={directoryPagination.setPage}
+            />
+          ) : null}
         </Panel>
       ) : (
-        <Panel padded title={`${selectedPerson.code} · ${displayName}`}>
-          <div className="space-y-4">
-            {/* 1. Selected Contact Details Header Card */}
-            <div
-              data-testid="ledger-contact-header"
-              className="grid gap-3 rounded-[7px] border border-line bg-row-alt px-4 py-3 text-[12.5px] sm:grid-cols-2 lg:grid-cols-4"
-            >
-              <div className="min-w-0">
-                <div className="text-[11px] text-muted">{t('reports.nameBusiness')}</div>
-                <div className="truncate text-[14px] font-semibold text-ink">{displayName}</div>
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] text-muted">{t('contacts.code')}</div>
-                <div className="font-medium text-ink">
-                  <bdi className="num-ltr">{selectedPerson.code || '—'}</bdi>
-                </div>
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] text-muted">{t('contacts.phone')}</div>
-                <div className="font-medium text-ink">
-                  <bdi className="num-ltr">{selectedPerson.phone || '—'}</bdi>
-                </div>
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] text-muted">{t('contacts.address')}</div>
-                <div className="truncate font-medium text-ink" title={selectedPerson.address || undefined}>
-                  {selectedPerson.address || '—'}
-                </div>
+        <Panel
+          compact
+          title={`${selectedPerson.code} · ${displayName}`}
+          className="mb-0 flex min-h-0 flex-1 flex-col"
+          bodyClassName="flex min-h-0 flex-1 flex-col gap-2 p-2.5"
+        >
+          {/* 1. Selected Contact Details Header Card */}
+          <div
+            data-testid="ledger-contact-header"
+            className="grid shrink-0 gap-2 rounded-[6px] border border-line bg-row-alt px-3 py-2 text-[12px] sm:grid-cols-2 lg:grid-cols-4"
+          >
+            <div className="min-w-0">
+              <div className="text-[10.5px] text-muted">{t('reports.nameBusiness')}</div>
+              <div className="truncate text-[13px] font-semibold text-ink">{displayName}</div>
+            </div>
+            <div className="min-w-0">
+              <div className="text-[10.5px] text-muted">{t('contacts.code')}</div>
+              <div className="font-medium text-ink">
+                <bdi className="num-ltr">{selectedPerson.code || '—'}</bdi>
               </div>
             </div>
+            <div className="min-w-0">
+              <div className="text-[10.5px] text-muted">{t('contacts.phone')}</div>
+              <div className="font-medium text-ink">
+                <bdi className="num-ltr">{selectedPerson.phone || '—'}</bdi>
+              </div>
+            </div>
+            <div className="min-w-0">
+              <div className="text-[10.5px] text-muted">{t('contacts.address')}</div>
+              <div className="truncate font-medium text-ink" title={selectedPerson.address || undefined}>
+                {selectedPerson.address || '—'}
+              </div>
+            </div>
+          </div>
 
-            {/* 2. Three Summary Cards */}
+          {/* 2. Three Summary Cards */}
+          <div className="shrink-0">
             {isDetailLoading ? (
-              <div className="rounded-[7px] border border-line bg-surface py-6 text-center text-[13px] text-muted">
+              <div className="rounded-[6px] border border-line bg-surface py-4 text-center text-[12.5px] text-muted">
                 {t('common.loading')}
               </div>
             ) : (
               renderSummaryCards()
             )}
+          </div>
 
-            {/* 3. Contextual Action Buttons directly below the summary cards */}
+          {/* 3. Contextual Action Buttons + 4. Date Filters & Search (action bar precedes filter bar in DOM order) */}
+          <div className="flex shrink-0 flex-wrap items-end justify-between gap-2 border-b border-line-soft pb-2">
             {showContextualActions ? (
               <div
                 data-testid="ledger-action-buttons"
-                className="flex flex-wrap items-center gap-2 border-b border-line-soft pb-3"
+                className="flex shrink-0 flex-wrap items-center gap-1.5"
               >
                 {canPayMoney && role === 'supplier' ? (
                   <Button
@@ -1250,9 +1284,9 @@ export function ContactLedgersReportPage({ role }: ContactLedgersReportPageProps
               </div>
             ) : null}
 
-            {/* 4. Date Filters & Search directly above the transaction table */}
-            <div data-testid="ledger-filters-bar">
+            <div data-testid="ledger-filters-bar" className="min-w-0 flex-1">
               <DateRangeFilter
+                compact
                 from={from}
                 to={to}
                 search={search}
@@ -1270,16 +1304,17 @@ export function ContactLedgersReportPage({ role }: ContactLedgersReportPageProps
                 }}
               />
             </div>
+          </div>
 
-            {/* 5. Transaction Table */}
-            {invalidDateRange ? (
-              <div className="rounded-[6px] border border-danger/30 bg-[#fef2f2] p-3 text-[13px] font-medium text-danger">
-                {t('reports.invalidDateRange')}
-              </div>
-            ) : isDetailLoading ? (
-              <div className="py-10 text-center text-[13px] text-muted">{t('common.loading')}</div>
-            ) : (
-              <div className="thin-scroll overflow-x-auto rounded-[6px] border border-line">
+          {/* 5. Transaction Table */}
+          {invalidDateRange ? (
+            <div className="rounded-[6px] border border-danger/30 bg-[#fef2f2] p-2.5 text-[12.5px] font-medium text-danger">
+              {t('reports.invalidDateRange')}
+            </div>
+          ) : isDetailLoading ? (
+            <div className="py-10 text-center text-[13px] text-muted">{t('common.loading')}</div>
+          ) : (
+            <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
                 <table className="w-full border-collapse text-[12.5px]">
                   <thead>
                     <tr className="bg-table-head text-table-head-text">
@@ -1296,12 +1331,21 @@ export function ContactLedgersReportPage({ role }: ContactLedgersReportPageProps
                   </thead>
                   <tbody>
                     {(() => {
-                      const openParts = getPositionParts(detailStatement.openingPaisa, posLabels);
+                      const isFirstPage = detailPagination.startIndex === 0;
+                      const priorBalancePaisa = isFirstPage
+                        ? detailStatement.openingPaisa
+                        : detailStatement.rows[detailPagination.startIndex - 1]?.runningPaisa ??
+                          detailStatement.openingPaisa;
+                      const openParts = getPositionParts(priorBalancePaisa, posLabels);
                       return (
                         <tr className="border-t border-line-soft bg-brand-tint/60 font-medium text-ink">
                           <td className="whitespace-nowrap px-3 py-2.5">—</td>
                           <td className="whitespace-nowrap px-3 py-2.5">—</td>
-                          <td className="px-3 py-2.5">{t('accounts.balanceForward')}</td>
+                          <td className="px-3 py-2.5">
+                            {isFirstPage
+                              ? t('accounts.balanceForward')
+                              : t('pagination.broughtForward', 'Brought forward (prior page)')}
+                          </td>
                           <td className="whitespace-nowrap px-3 py-2.5">—</td>
                           <td className="num whitespace-nowrap px-3 py-2.5 text-end"><bdi dir="ltr">{formatPaisa(0)}</bdi></td>
                           <td className="num whitespace-nowrap px-3 py-2.5 text-end"><bdi dir="ltr">{formatPaisa(0)}</bdi></td>
@@ -1323,7 +1367,7 @@ export function ContactLedgersReportPage({ role }: ContactLedgersReportPageProps
                         </td>
                       </tr>
                     ) : (
-                      detailStatement.rows.map((row) => {
+                      detailPagination.pageRows.map((row) => {
                         const runParts = getPositionParts(row.runningPaisa, posLabels);
                         const tradeTarget = resolveTradeTarget(row);
                         const journalTarget = journalById.get(row.entryId) ?? null;
@@ -1442,7 +1486,14 @@ export function ContactLedgersReportPage({ role }: ContactLedgersReportPageProps
                 </table>
               </div>
             )}
-          </div>
+          {!invalidDateRange && !isDetailLoading ? (
+            <PaginationBar
+              page={detailPagination.page}
+              pageSize={detailPagination.pageSize}
+              totalCount={detailStatement.rows.length}
+              onPageChange={detailPagination.setPage}
+            />
+          ) : null}
         </Panel>
       )}
 

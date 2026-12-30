@@ -18,6 +18,8 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { JournalVoucherModal } from './JournalVoucherModal';
+import { PaginationBar, useClientPagination } from '@/components/common/PaginationBar';
+import { COMPACT_INPUT_CLASS, COMPACT_SELECT_CLASS } from '@/hooks/useKeyboardFormNav';
 
 export function OtherIncomePage() {
   const { t } = useTranslation();
@@ -94,6 +96,8 @@ export function OtherIncomePage() {
     [journals],
   );
 
+  const historyPagination = useClientPagination(incomeHistory, 'income');
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
@@ -125,24 +129,26 @@ export function OtherIncomePage() {
   }
 
   return (
-    <div>
-      <PageHeader title={t('routes.otherIncome')} subtitle={t('routeSummaries.otherIncome')} />
+    <div className="flex flex-col lg:h-full lg:min-h-0">
+      <PageHeader compact title={t('routes.otherIncome')} subtitle={t('routeSummaries.otherIncome')} />
 
-      <Panel title={t('routes.otherIncome')}>
-        <form onSubmit={handleSubmit} className="grid gap-4 md:grid-cols-3">
-          <FormField label={t('common.date')} htmlFor="inc-date" required>
+      <Panel compact title={t('routes.otherIncome')} className="shrink-0">
+        <form onSubmit={handleSubmit} className="grid gap-2 md:grid-cols-2 lg:grid-cols-12">
+          <FormField compact label={t('common.date')} htmlFor="inc-date" required className="lg:col-span-2">
             <Input
               id="inc-date"
               type="date"
+              className={COMPACT_INPUT_CLASS}
               value={date}
               max={businessDate}
               onChange={(e) => setDate(e.target.value)}
             />
           </FormField>
 
-          <FormField label={t('accounts.incomeAccount')} htmlFor="inc-acc" required>
+          <FormField compact label={t('accounts.incomeAccount')} htmlFor="inc-acc" required className="lg:col-span-3">
             <Select
               id="inc-acc"
+              className={COMPACT_SELECT_CLASS}
               value={incomeAccountCode}
               onChange={(e) => setIncomeAccountCode(e.target.value)}
             >
@@ -154,9 +160,10 @@ export function OtherIncomePage() {
             </Select>
           </FormField>
 
-          <FormField label={t('accounts.receiptMode')} htmlFor="inc-mode" required>
+          <FormField compact label={t('accounts.receiptMode')} htmlFor="inc-mode" required className="lg:col-span-3">
             <Select
               id="inc-mode"
+              className={COMPACT_SELECT_CLASS}
               value={receiptMode}
               onChange={(e) => setReceiptMode(e.target.value as 'cash_bank' | 'receivable')}
             >
@@ -166,9 +173,10 @@ export function OtherIncomePage() {
           </FormField>
 
           {receiptMode === 'cash_bank' ? (
-            <FormField label={t('purchase.paymentAccount')} htmlFor="inc-cash" required>
+            <FormField compact label={t('purchase.paymentAccount')} htmlFor="inc-cash" required className="lg:col-span-4">
               <Select
                 id="inc-cash"
+                className={COMPACT_SELECT_CLASS}
                 value={cashBankAccountCode}
                 onChange={(e) => setCashBankAccountCode(e.target.value)}
               >
@@ -180,8 +188,9 @@ export function OtherIncomePage() {
               </Select>
             </FormField>
           ) : (
-            <FormField label={t('sale.customer')} htmlFor="inc-customer" required>
+            <FormField compact label={t('sale.customer')} htmlFor="inc-customer" required className="lg:col-span-4">
               <SearchCombobox
+                className={COMPACT_INPUT_CLASS}
                 options={customerOptions}
                 value={contactId}
                 placeholder={t('payments.selectContactPlaceholder')}
@@ -191,70 +200,78 @@ export function OtherIncomePage() {
             </FormField>
           )}
 
-          <FormField label={t('payments.amount')} htmlFor="inc-amt" required>
+          <FormField compact label={t('payments.amount')} htmlFor="inc-amt" required className="lg:col-span-3">
             <Input
               id="inc-amt"
               type="number"
               min="0.01"
               step="0.01"
+              className={COMPACT_INPUT_CLASS}
               value={amount}
               placeholder="0.00"
               onChange={(e) => setAmount(e.target.value)}
             />
           </FormField>
 
-          <FormField label={t('accounts.narration')} htmlFor="inc-note" required>
+          <FormField compact label={t('accounts.narration')} htmlFor="inc-note" required className="lg:col-span-7">
             <Input
               id="inc-note"
+              className={COMPACT_INPUT_CLASS}
               value={note}
               placeholder={t('accounts.narration')}
               onChange={(e) => setNote(e.target.value)}
             />
           </FormField>
 
-          {formError ? (
-            <div role="alert" className="md:col-span-3 text-[12.5px] font-medium text-danger">
-              {formError}
-            </div>
-          ) : null}
-
-          <div className="md:col-span-3">
-            <Button type="submit" variant="primary" disabled={saving}>
+          <div className="flex items-end justify-end lg:col-span-2">
+            <Button type="submit" size="sm" variant="primary" disabled={saving}>
               {t('common.save')}
             </Button>
           </div>
+
+          {formError ? (
+            <div role="alert" className="md:col-span-2 lg:col-span-12 text-[12px] font-medium text-danger">
+              {formError}
+            </div>
+          ) : null}
         </form>
       </Panel>
 
-      <Panel title={t('accounts.otherIncomeHistory')}>
-        <div className="overflow-auto rounded-[6px] border border-line">
-          <table className="w-full border-collapse text-[12.5px]">
+      <Panel
+        compact
+        title={t('accounts.otherIncomeHistory')}
+        actions={<span className="num text-[11px] font-medium text-muted">{incomeHistory.length}</span>}
+        className="mb-0 flex min-h-0 flex-1 flex-col"
+        bodyClassName="flex min-h-0 flex-1 flex-col p-2.5"
+      >
+        <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
+          <table className="w-full border-collapse text-[12px]">
             <thead>
               <tr className="bg-table-head text-table-head-text">
-                <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('common.date')}</th>
-                <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('accounts.voucherRef')}</th>
-                <th className="px-3 py-2.5 text-start font-semibold">{t('accounts.narration')}</th>
-                <th className="num whitespace-nowrap px-3 py-2.5 text-end font-semibold">{t('payments.amount')}</th>
-                <th className="whitespace-nowrap px-3 py-2.5 text-center font-semibold">{t('common.actions')}</th>
+                <th className="whitespace-nowrap px-2.5 text-start font-semibold">{t('common.date')}</th>
+                <th className="whitespace-nowrap px-2.5 text-start font-semibold">{t('accounts.voucherRef')}</th>
+                <th className="px-2.5 text-start font-semibold">{t('accounts.narration')}</th>
+                <th className="num whitespace-nowrap px-2.5 text-end font-semibold">{t('payments.amount')}</th>
+                <th className="whitespace-nowrap px-2.5 text-center font-semibold">{t('common.actions')}</th>
               </tr>
             </thead>
             <tbody>
               {incomeHistory.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-3 py-6 text-center text-muted">
+                  <td colSpan={5} className="px-3 py-5 text-center text-muted">
                     {t('common.noRecords')}
                   </td>
                 </tr>
               ) : (
-                incomeHistory.map((j) => (
+                historyPagination.pageRows.map((j) => (
                   <tr key={j.id} className="border-t border-line-soft even:bg-row-alt hover:bg-brand-tint/50">
-                    <td className="num whitespace-nowrap px-3 py-2.5"><bdi dir="ltr">{j.date}</bdi></td>
-                    <td className="whitespace-nowrap px-3 py-2.5 font-medium text-ink"><bdi dir="ltr">{j.ref}</bdi></td>
-                    <td className="px-3 py-2.5">{j.desc}</td>
-                    <td className="num px-3 py-2.5 text-end">
+                    <td className="num whitespace-nowrap px-2.5"><bdi dir="ltr">{j.date}</bdi></td>
+                    <td className="whitespace-nowrap px-2.5 font-medium text-ink"><bdi dir="ltr">{j.ref}</bdi></td>
+                    <td className="px-2.5">{j.desc}</td>
+                    <td className="num px-2.5 text-end">
                       <bdi dir="ltr">{formatPaisa(j.lines.reduce((acc, l) => acc + l.debitPaisa, 0))}</bdi>
                     </td>
-                    <td className="px-3 py-2.5 text-center">
+                    <td className="px-2.5 text-center">
                       <Button type="button" size="sm" onClick={() => setModalEntry(j)}>
                         {t('common.view')}
                       </Button>
@@ -265,6 +282,12 @@ export function OtherIncomePage() {
             </tbody>
           </table>
         </div>
+        <PaginationBar
+          page={historyPagination.page}
+          pageSize={historyPagination.pageSize}
+          totalCount={incomeHistory.length}
+          onPageChange={historyPagination.setPage}
+        />
       </Panel>
 
       <JournalVoucherModal

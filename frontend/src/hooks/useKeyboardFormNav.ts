@@ -56,7 +56,7 @@ export function isVisibleAndEditable(el: HTMLElement): boolean {
   return false;
 }
 
-export function getEditableFormFields(form: HTMLFormElement): HTMLElement[] {
+export function getEditableFormFields(form: HTMLElement): HTMLElement[] {
   const candidates = Array.from(
     form.querySelectorAll<HTMLElement>(
       'input, select, textarea, button[role="combobox"]',
@@ -111,21 +111,23 @@ export function focusFirstInvalidField(form: HTMLFormElement): boolean {
 }
 
 function findPrimarySubmitButton(
-  form: HTMLFormElement,
+  form: HTMLElement,
   saveButtonRef?: React.RefObject<HTMLButtonElement | null>,
 ): HTMLButtonElement | null {
   if (saveButtonRef?.current && !saveButtonRef.current.disabled) {
     return saveButtonRef.current;
   }
   const buttons = Array.from(
-    form.querySelectorAll<HTMLButtonElement>('button[type="submit"]:not(:disabled)'),
+    form.querySelectorAll<HTMLButtonElement>(
+      'button[type="submit"]:not(:disabled), button[data-kb-primary="true"]:not(:disabled)',
+    ),
   );
   return buttons.find((b) => !b.closest('[hidden]') && b.tabIndex !== -1) ?? null;
 }
 
 function processFormEnterKey(
   event: KeyboardEvent,
-  form: HTMLFormElement,
+  form: HTMLElement,
   saveButtonRef?: React.RefObject<HTMLButtonElement | null>,
 ): boolean {
   if (event.key !== 'Enter') return false;
@@ -286,22 +288,22 @@ export function useKeyboardFormNav({
  * explicit form hooks, and sidebar navigation) always take precedence when they call preventDefault().
  */
 export function useGlobalKeyboardFormNav(routePathname: string) {
-  // 1. Global Enter / Shift+Enter navigation inside every <form> & dialog across the ERP.
+  // 1. Global Enter / Shift+Enter navigation inside every <form>, [data-kb-nav="true"] filter bar, & dialog across the ERP.
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Enter') return;
       if (event.defaultPrevented || event.isComposing) return;
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
-      const form = target.closest('form');
-      if (!(form instanceof HTMLFormElement)) return;
-      processFormEnterKey(event, form);
+      const container = target.closest('form, [data-kb-nav="true"]');
+      if (!(container instanceof HTMLElement)) return;
+      processFormEnterKey(event, container);
     };
 
     const onFocusIn = (event: FocusEvent) => {
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
-      if (!target.closest('form')) return;
+      if (!target.closest('form, [data-kb-nav="true"]')) return;
       if (!isVisibleAndEditable(target)) return;
       selectElementText(target);
     };

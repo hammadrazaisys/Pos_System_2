@@ -1,6 +1,11 @@
 import * as React from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import {
+  DEFAULT_PAGE_SIZE,
+  PaginationBar,
+  useClientPagination,
+} from '@/components/common/PaginationBar';
 
 export interface DataTableColumn<T> {
   key: string;
@@ -23,6 +28,9 @@ export interface DataTableProps<T> {
   compact?: boolean;
   stickyHeader?: boolean;
   fillHeight?: boolean;
+  paginated?: boolean;
+  pageSize?: number;
+  paginationResetKey?: string | number;
   onRowClick?: (row: T) => void;
 }
 
@@ -37,6 +45,9 @@ export function DataTable<T>({
   compact = false,
   stickyHeader = false,
   fillHeight = false,
+  paginated = true,
+  pageSize = DEFAULT_PAGE_SIZE,
+  paginationResetKey,
   onRowClick,
 }: DataTableProps<T>) {
   const [sortKey, setSortKey] = React.useState<string | null>(null);
@@ -57,6 +68,10 @@ export function DataTable<T>({
       return sortDir === 'asc' ? cmp : -cmp;
     });
   }, [columns, rows, sortDir, sortKey]);
+
+  const effectiveResetKey = `${paginationResetKey ?? ''}|${sortKey ?? ''}|${sortDir}`;
+  const pagination = useClientPagination(sortedRows, effectiveResetKey, pageSize);
+  const visibleRows = paginated ? pagination.pageRows : sortedRows;
 
   const toggleSort = (col: DataTableColumn<T>) => {
     if (!col.sortValue) return;
@@ -93,7 +108,7 @@ export function DataTable<T>({
       <div
         className={cn(
           'thin-scroll w-full overflow-x-auto rounded-[6px] border border-line',
-          fillHeight && 'min-h-[160px] flex-1 overflow-y-auto',
+          fillHeight && 'min-h-[100px] flex-1 overflow-y-auto',
           tableContainerClassName,
         )}
       >
@@ -138,16 +153,18 @@ export function DataTable<T>({
             </tr>
           </thead>
           <tbody>
-            {sortedRows.length === 0 ? (
+            {visibleRows.length === 0 ? (
               <tr>
                 <td colSpan={columns.length} className={cn('px-3 text-center text-[13px] text-muted', compact ? 'py-5' : 'py-8')}>
                   {emptyText}
                 </td>
               </tr>
             ) : (
-              sortedRows.map((row, idx) => (
+              visibleRows.map((row, idx) => {
+                const globalIdx = paginated ? pagination.startIndex + idx : idx;
+                return (
                 <tr
-                  key={getRowKey(row, idx)}
+                  key={getRowKey(row, globalIdx)}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
                   className={cn(
                     'border-b border-line-soft even:bg-row-alt last:border-b-0 hover:bg-brand-tint/70',
@@ -164,11 +181,12 @@ export function DataTable<T>({
                         col.className,
                       )}
                     >
-                      {col.render(row, idx)}
+                      {col.render(row, globalIdx)}
                     </td>
                   ))}
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
           {hasFooter && sortedRows.length > 0 ? (
@@ -178,7 +196,9 @@ export function DataTable<T>({
                   <td
                     key={col.key}
                     className={cn(
-                      'border-t border-line bg-row-total px-3 py-[10px] text-[12.5px] font-semibold text-ink',
+                      'border-t border-line bg-row-total font-semibold text-ink',
+                      compact ? 'px-2 py-1.5 text-[12px]' : 'px-3 py-[10px] text-[12.5px]',
+                      fillHeight && stickyHeader && 'sticky bottom-0 z-10',
                       col.align === 'end' ? 'num text-end' : 'text-start',
                     )}
                   >
@@ -190,6 +210,14 @@ export function DataTable<T>({
           ) : null}
         </table>
       </div>
+      {paginated ? (
+        <PaginationBar
+          page={pagination.page}
+          pageSize={pagination.pageSize}
+          totalCount={sortedRows.length}
+          onPageChange={pagination.setPage}
+        />
+      ) : null}
     </div>
   );
 }

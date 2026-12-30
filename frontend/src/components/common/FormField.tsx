@@ -9,6 +9,9 @@ export interface FormFieldProps {
   error?: string;
   hint?: string;
   compact?: boolean;
+  /** Default is 'inline' when compact is true, 'stacked' otherwise. */
+  layout?: 'inline' | 'stacked';
+  labelClassName?: string;
   children: React.ReactNode;
   className?: string;
 }
@@ -20,19 +23,42 @@ export function FormField({
   error,
   hint,
   compact = false,
+  layout,
+  labelClassName,
   children,
   className,
 }: FormFieldProps) {
+  const effectiveLayout = layout ?? (compact ? 'inline' : 'stacked');
+  const isInline = effectiveLayout === 'inline';
+
   return (
-    <div className={cn('grid min-w-0', compact ? 'gap-0.5' : 'gap-1.5', className)}>
-      <Label
-        htmlFor={htmlFor}
-        required={required}
-        className={compact ? 'text-[11.5px] leading-tight' : undefined}
-      >
-        {label}
-      </Label>
-      {children}
+    <div className={cn('min-w-0', compact ? 'flex flex-col gap-0.5' : 'grid gap-1.5', className)}>
+      {isInline ? (
+        <div className="flex min-w-0 items-center gap-1.5">
+          <Label
+            htmlFor={htmlFor}
+            required={required}
+            className={cn(
+              'shrink-0 max-w-[46%] text-[11.5px] leading-[1.15] text-ink',
+              labelClassName,
+            )}
+          >
+            {label}
+          </Label>
+          <div className="min-w-0 flex-1">{children}</div>
+        </div>
+      ) : (
+        <>
+          <Label
+            htmlFor={htmlFor}
+            required={required}
+            className={cn(compact ? 'text-[11.5px] leading-tight' : undefined, labelClassName)}
+          >
+            {label}
+          </Label>
+          {children}
+        </>
+      )}
       {hint && !error ? (
         <span className={cn('text-muted', compact ? 'text-[10.5px] leading-tight' : 'text-[11.5px]')}>
           {hint}

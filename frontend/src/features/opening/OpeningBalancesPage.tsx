@@ -27,6 +27,8 @@ import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 import { SearchCombobox, type ComboboxOption } from '@/components/ui/combobox';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { COMPACT_INPUT_CLASS } from '@/hooks/useKeyboardFormNav';
+import { cn } from '@/lib/utils';
 
 export type OpeningBalanceMode = 'customer' | 'supplier' | 'party' | 'stock' | 'cash';
 
@@ -363,15 +365,16 @@ export function OpeningBalancesPage({ mode }: OpeningBalancesPageProps) {
         : t('opening.party');
 
   return (
-    <div>
-      <PageHeader title={t(TITLE_KEY[mode])} subtitle={t('navGroups.opening')} />
+    <div className="flex flex-col lg:h-full lg:min-h-0">
+      <PageHeader compact title={t(TITLE_KEY[mode])} subtitle={t('navGroups.opening')} />
 
-      <Panel title={t(TITLE_KEY[mode])} padded>
-        <form onSubmit={handleSubmit} className="space-y-4">
+      <Panel compact title={t(TITLE_KEY[mode])} className="shrink-0">
+        <form onSubmit={handleSubmit} className="space-y-2">
           {mode === 'customer' || mode === 'supplier' || mode === 'party' ? (
-            <div className="grid gap-3.5 md:grid-cols-2 lg:grid-cols-3">
-              <FormField label={contactFieldLabel} required>
+            <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-12">
+              <FormField compact label={contactFieldLabel} required className="lg:col-span-4">
                 <SearchCombobox
+                  className={COMPACT_INPUT_CLASS}
                   options={contactOptions}
                   value={contactId}
                   onChange={(v) => {
@@ -386,22 +389,24 @@ export function OpeningBalancesPage({ mode }: OpeningBalancesPageProps) {
 
               {mode === 'supplier' ? (
                 <>
-                  <FormField label={t('opening.payableAmount')}>
+                  <FormField compact label={t('opening.payableAmount')} className="lg:col-span-3">
                     <Input
                       type="number"
                       step="0.01"
                       min="0"
                       dir="ltr"
+                      className={COMPACT_INPUT_CLASS}
                       value={payable}
                       onChange={(e) => setPayable(e.target.value)}
                     />
                   </FormField>
-                  <FormField label={t('opening.receivableAmount')}>
+                  <FormField compact label={t('opening.receivableAmount')} className="lg:col-span-3">
                     <Input
                       type="number"
                       step="0.01"
                       min="0"
                       dir="ltr"
+                      className={COMPACT_INPUT_CLASS}
                       value={receivable}
                       onChange={(e) => setReceivable(e.target.value)}
                     />
@@ -409,22 +414,24 @@ export function OpeningBalancesPage({ mode }: OpeningBalancesPageProps) {
                 </>
               ) : (
                 <>
-                  <FormField label={t('opening.receivableAmount')}>
+                  <FormField compact label={t('opening.receivableAmount')} className="lg:col-span-3">
                     <Input
                       type="number"
                       step="0.01"
                       min="0"
                       dir="ltr"
+                      className={COMPACT_INPUT_CLASS}
                       value={receivable}
                       onChange={(e) => setReceivable(e.target.value)}
                     />
                   </FormField>
-                  <FormField label={t('opening.payableAmount')}>
+                  <FormField compact label={t('opening.payableAmount')} className="lg:col-span-3">
                     <Input
                       type="number"
                       step="0.01"
                       min="0"
                       dir="ltr"
+                      className={COMPACT_INPUT_CLASS}
                       value={payable}
                       onChange={(e) => setPayable(e.target.value)}
                     />
@@ -432,30 +439,45 @@ export function OpeningBalancesPage({ mode }: OpeningBalancesPageProps) {
                 </>
               )}
 
-              <FormField label={t('opening.openingDate')} required>
+              <FormField compact label={t('opening.openingDate')} required className="lg:col-span-2">
                 <Input
                   type="date"
                   max={businessDate}
+                  className={COMPACT_INPUT_CLASS}
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
                 />
               </FormField>
 
-              <FormField label={t('opening.note')} required className="md:col-span-2">
+              <FormField compact label={t('opening.note')} required className="md:col-span-2 lg:col-span-5">
                 <Input
                   type="text"
+                  className={COMPACT_INPUT_CLASS}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder={t('opening.note')}
                 />
               </FormField>
+
+              <div className="flex items-end md:col-span-2 lg:col-span-5">
+                <div className="w-full rounded-[5px] border border-[#dce6f2] bg-[#f4f8fc] px-2.5 py-1.5 text-[11px] leading-snug text-navy">
+                  {t(CALLOUT_KEY[mode])}
+                </div>
+              </div>
+
+              <div className="flex items-end justify-end lg:col-span-2">
+                <Button type="submit" size="sm" variant="primary" disabled={submitting}>
+                  {t(SUBMIT_KEY[mode])}
+                </Button>
+              </div>
             </div>
           ) : null}
 
           {mode === 'stock' ? (
-            <div className="grid gap-3.5 md:grid-cols-2 lg:grid-cols-3">
-              <FormField label={t('stockEvents.product')} required className="lg:col-span-2">
+            <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-12">
+              <FormField compact label={t('stockEvents.product')} required className="lg:col-span-4">
                 <SearchCombobox
+                  className={COMPACT_INPUT_CLASS}
                   options={productOptions}
                   value={productId}
                   onChange={handleSelectProduct}
@@ -465,10 +487,11 @@ export function OpeningBalancesPage({ mode }: OpeningBalancesPageProps) {
                 />
               </FormField>
 
-              <FormField label={t('opening.stockUnit')}>
+              <FormField compact label={t('opening.stockUnit')} className="lg:col-span-2">
                 <Input
                   type="text"
                   readOnly
+                  className={COMPACT_INPUT_CLASS}
                   value={
                     selectedProduct
                       ? t(`units.names.${selectedProduct.unit}`, { defaultValue: selectedProduct.unit })
@@ -477,62 +500,79 @@ export function OpeningBalancesPage({ mode }: OpeningBalancesPageProps) {
                 />
               </FormField>
 
-              <FormField label={t('opening.openingMeasure')} required>
+              <FormField compact label={t('opening.openingMeasure')} required className="lg:col-span-2">
                 <Input
                   type="number"
                   dir="ltr"
                   min="0"
                   step={selectedProduct ? getUnitStep(selectedProduct.unit) : '0.001'}
+                  className={COMPACT_INPUT_CLASS}
                   value={qty}
                   onChange={(e) => setQty(e.target.value)}
                 />
               </FormField>
 
-              <FormField label={t('opening.unitCost')} required>
+              <FormField compact label={t('opening.unitCost')} required className="lg:col-span-2">
                 <Input
                   type="number"
                   dir="ltr"
                   min="0"
                   step="0.01"
+                  className={COMPACT_INPUT_CLASS}
                   value={cost}
                   onChange={(e) => setCost(e.target.value)}
                 />
               </FormField>
 
-              <FormField label={t('opening.totalStockValue')}>
+              <FormField compact label={t('opening.totalStockValue')} className="lg:col-span-2">
                 <Input
                   type="text"
                   readOnly
                   dir="ltr"
                   value={formatPaisa(stockTotalPreviewPaisa)}
-                  className="font-semibold text-navy"
+                  className={cn(COMPACT_INPUT_CLASS, 'font-semibold text-navy')}
                 />
               </FormField>
 
-              <FormField label={t('opening.openingDate')} required>
+              <FormField compact label={t('opening.openingDate')} required className="lg:col-span-3">
                 <Input
                   type="date"
                   max={businessDate}
+                  className={COMPACT_INPUT_CLASS}
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
                 />
               </FormField>
 
-              <FormField label={t('opening.note')} required className="lg:col-span-2">
+              <FormField compact label={t('opening.note')} required className="lg:col-span-4">
                 <Input
                   type="text"
+                  className={COMPACT_INPUT_CLASS}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder={t('opening.note')}
                 />
               </FormField>
+
+              <div className="flex items-end md:col-span-2 lg:col-span-3">
+                <div className="w-full rounded-[5px] border border-[#dce6f2] bg-[#f4f8fc] px-2.5 py-1.5 text-[11px] leading-snug text-navy">
+                  {t(CALLOUT_KEY[mode])}
+                </div>
+              </div>
+
+              <div className="flex items-end justify-end lg:col-span-2">
+                <Button type="submit" size="sm" variant="primary" disabled={submitting}>
+                  {t(SUBMIT_KEY[mode])}
+                </Button>
+              </div>
             </div>
           ) : null}
 
           {mode === 'cash' ? (
-            <div className="grid gap-3.5 md:grid-cols-2 lg:grid-cols-3">
-              <FormField label={t('opening.account')} required>
+            <div className="grid gap-2 md:grid-cols-2 lg:grid-cols-12">
+              <FormField compact label={t('opening.account')} required className="lg:col-span-4">
                 <SearchCombobox
+                  className={COMPACT_INPUT_CLASS}
                   options={accountOptions}
                   value={accountCode}
                   onChange={(v) => {
@@ -545,68 +585,88 @@ export function OpeningBalancesPage({ mode }: OpeningBalancesPageProps) {
                 />
               </FormField>
 
-              <FormField label={t('opening.openingAmount')} required>
+              <FormField compact label={t('opening.openingAmount')} required className="lg:col-span-2">
                 <Input
                   type="number"
                   dir="ltr"
                   min="0"
                   step="0.01"
+                  className={COMPACT_INPUT_CLASS}
                   value={cashAmount}
                   onChange={(e) => setCashAmount(e.target.value)}
                 />
               </FormField>
 
-              <FormField label={t('opening.openingDate')} required>
+              <FormField compact label={t('opening.openingDate')} required className="lg:col-span-3">
                 <Input
                   type="date"
                   max={businessDate}
+                  className={COMPACT_INPUT_CLASS}
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
                 />
               </FormField>
 
-              <FormField label={t('opening.note')} required className="md:col-span-2 lg:col-span-3">
+              <FormField compact label={t('opening.note')} required className="md:col-span-2 lg:col-span-3">
                 <Input
                   type="text"
+                  className={COMPACT_INPUT_CLASS}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder={t('opening.note')}
                 />
               </FormField>
+
+              <div className="flex items-end md:col-span-2 lg:col-span-10">
+                <div className="w-full rounded-[5px] border border-[#dce6f2] bg-[#f4f8fc] px-2.5 py-1.5 text-[11px] leading-snug text-navy">
+                  {t(CALLOUT_KEY[mode])}
+                </div>
+              </div>
+
+              <div className="flex items-end justify-end lg:col-span-2">
+                <Button type="submit" size="sm" variant="primary" disabled={submitting}>
+                  {t(SUBMIT_KEY[mode])}
+                </Button>
+              </div>
             </div>
           ) : null}
-
-          <div className="rounded-[6px] border border-[#dce6f2] bg-[#f4f8fc] px-3.5 py-2.5 text-[12.5px] text-navy">
-            {t(CALLOUT_KEY[mode])}
-          </div>
 
           {formError ? (
             <div
               role="alert"
-              className="rounded-[5px] border border-[#f5c2c7] bg-[#fef2f2] px-3 py-2 text-[12.5px] text-danger"
+              className="rounded-[5px] border border-[#f5c2c7] bg-[#fef2f2] px-2.5 py-1.5 text-[12px] text-danger"
             >
               {formError}
             </div>
           ) : null}
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button type="submit" variant="primary" disabled={submitting}>
-              {t(SUBMIT_KEY[mode])}
-            </Button>
-          </div>
         </form>
       </Panel>
 
-      <Panel title={t('opening.registerTitle')}>
+      <Panel
+        compact
+        title={t('opening.registerTitle')}
+        actions={
+          <span className="num text-[11px] font-medium text-muted">
+            {filteredRegister.length}
+          </span>
+        }
+        className="mb-0 flex min-h-0 flex-1 flex-col"
+        bodyClassName="flex min-h-0 flex-1 flex-col p-2.5"
+      >
         <DataTable
+          compact
+          stickyHeader
+          fillHeight
           columns={columns}
           rows={filteredRegister}
           getRowKey={(r) => r.id}
           emptyText={t('common.noRecords')}
+          paginationResetKey={`${mode}|${registerSearch}`}
           toolbar={
-            <div className="w-full max-w-[340px]">
+            <div className="w-full max-w-[300px]">
               <Input
                 type="text"
+                className={COMPACT_INPUT_CLASS}
                 value={registerSearch}
                 onChange={(e) => setRegisterSearch(e.target.value)}
                 placeholder={t('common.searchPlaceholder')}

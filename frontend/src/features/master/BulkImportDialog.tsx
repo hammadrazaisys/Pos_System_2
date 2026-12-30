@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/dialog';
 import { FormField } from '@/components/common/FormField';
 import { Select } from '@/components/ui/select';
+import { COMPACT_SELECT_CLASS } from '@/hooks/useKeyboardFormNav';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 
@@ -158,13 +159,14 @@ export function BulkImportDialog({
         <DialogHeader>
           <DialogTitle>{t('import.title')}</DialogTitle>
         </DialogHeader>
-        <DialogBody className="grid gap-4">
-          <p className="text-[12.5px] leading-relaxed text-muted">{t('import.subtitle')}</p>
+        <DialogBody data-kb-nav="true" className="grid gap-2.5">
+          <p className="text-[12px] leading-snug text-muted">{t('import.subtitle')}</p>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <FormField label={t('import.category')} htmlFor="bulk-category">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <FormField compact label={t('import.category')} htmlFor="bulk-category">
               <Select
                 id="bulk-category"
+                className={COMPACT_SELECT_CLASS}
                 value={category}
                 onChange={(e) => handleCategoryChange(e.target.value as MeasurementCategory)}
               >
@@ -176,49 +178,53 @@ export function BulkImportDialog({
               </Select>
             </FormField>
 
-            <div className="grid gap-1">
-              <span className="text-[12.5px] font-medium text-ink">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="max-w-[44%] shrink-0 text-[11.5px] font-medium leading-[1.15] text-ink">
                 {t('import.compatibleUnits')}
               </span>
-              <div className="flex min-h-[37px] items-center rounded-[6px] border border-line bg-canvas px-2.5 text-[12px] text-muted">
-                {categoryUnits
-                  .map((u) => t(`units.names.${u}`, { defaultValue: u }))
-                  .join(', ')}
+              <div className="flex h-8 min-w-0 flex-1 items-center rounded-[6px] border border-line bg-canvas px-2.5 text-[11.5px] text-muted">
+                <span className="truncate">
+                  {categoryUnits
+                    .map((u) => t(`units.names.${u}`, { defaultValue: u }))
+                    .join(', ')}
+                </span>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
+              size="sm"
               onClick={() => void downloadXlsxImportTemplate(category, categoryUnits)}
             >
               {t('import.downloadXlsx')}
             </Button>
             <Button
               type="button"
+              size="sm"
               onClick={() => downloadCsvImportTemplate(category, categoryUnits)}
             >
               {t('import.downloadCsv')}
             </Button>
           </div>
 
-          <FormField label={t('import.uploadLabel')} htmlFor="bulk-upload-input">
+          <FormField compact label={t('import.uploadLabel')} htmlFor="bulk-upload-input">
             <input
               id="bulk-upload-input"
               type="file"
               accept=".xlsx,.csv"
               onChange={(e) => void handleFileUpload(e)}
-              className="block w-full rounded-[6px] border border-line bg-surface px-2.5 py-2 text-[12.5px] text-ink file:me-3 file:rounded-[4px] file:border-0 file:bg-brand-soft file:px-2.5 file:py-1 file:text-[12px] file:font-medium file:text-brand"
+              className="block w-full rounded-[6px] border border-line bg-surface px-2 py-1 text-[12px] text-ink file:me-3 file:rounded-[4px] file:border-0 file:bg-brand-soft file:px-2 file:py-0.5 file:text-[11.5px] file:font-medium file:text-brand"
             />
           </FormField>
 
-          {fileName ? <div className="text-[12px] text-muted">{fileName}</div> : null}
+          {fileName ? <div className="text-[11.5px] text-muted">{fileName}</div> : null}
 
           {errors.length > 0 ? (
             <div
               role="alert"
-              className="max-h-[180px] overflow-y-auto rounded-[6px] border border-[#fecaca] bg-[#fef2f2] p-3 text-[12px] text-danger"
+              className="max-h-[160px] overflow-y-auto rounded-[6px] border border-[#fecaca] bg-[#fef2f2] p-2.5 text-[12px] text-danger"
             >
               {errors.map((err, idx) => (
                 <div key={idx}>{err}</div>
@@ -227,33 +233,38 @@ export function BulkImportDialog({
           ) : null}
 
           {errors.length === 0 && previewRows.length > 0 ? (
-            <div className="grid gap-2">
-              <div className="text-[13px] font-medium text-navy">
+            <div className="grid gap-1.5">
+              <div className="text-[12px] font-medium text-navy">
                 {t('import.validSummary', {
                   count: previewRows.length,
                   value: formatPkr(totalOpeningValue),
                 })}
               </div>
-              <div className="max-h-[240px] overflow-auto rounded-[6px] border border-line">
+              <div className="flex max-h-[220px] flex-col overflow-hidden rounded-[6px] border border-line">
                 <DataTable
+                  compact
+                  stickyHeader
+                  fillHeight
                   columns={previewColumns}
                   rows={previewRows.slice(0, 50)}
                   getRowKey={(r) => String(r.rowNumber)}
                 />
               </div>
               {previewRows.length > 50 ? (
-                <p className="text-[11.5px] text-muted">{t('import.previewLimit')}</p>
+                <p className="text-[11px] text-muted">{t('import.previewLimit')}</p>
               ) : null}
             </div>
           ) : null}
         </DialogBody>
         <DialogFooter>
-          <Button type="button" onClick={() => onOpenChange(false)} disabled={importing}>
+          <Button type="button" size="sm" onClick={() => onOpenChange(false)} disabled={importing}>
             {t('common.cancel')}
           </Button>
           <Button
             type="button"
+            size="sm"
             variant="primary"
+            data-kb-primary="true"
             disabled={importing || previewRows.length === 0 || errors.length > 0}
             onClick={() => void handleCommitImport()}
           >
