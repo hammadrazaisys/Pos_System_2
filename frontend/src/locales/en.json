@@ -4,7 +4,7 @@
     "subtitle": "Trading ERP",
     "workspace": "Workspace",
     "workspaceGroup": "WORKSPACE",
-    "demoMode": "OFFLINE",
+    "demoMode": "ONLINE",
     "offlineDesktopDemo": "Offline desktop",
     "localWorkspace": "Local workspace",
     "demoBrowserNote": "Data stored on this computer (SQLite)",
