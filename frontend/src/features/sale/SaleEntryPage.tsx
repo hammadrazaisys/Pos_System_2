@@ -36,7 +36,11 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { TradeDocumentModal } from '@/features/trade/TradeDocumentModal';
-import { COMPACT_INPUT_CLASS, COMPACT_SELECT_CLASS } from '@/hooks/useKeyboardFormNav';
+import {
+  COMPACT_INPUT_CLASS,
+  COMPACT_SELECT_CLASS,
+  selectElementText,
+} from '@/hooks/useKeyboardFormNav';
 
 export interface SaleEntryPageProps {
   mode: 'cash' | 'credit';
@@ -92,7 +96,6 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
   const [inlineName, setInlineName] = React.useState('');
   const [inlinePhone, setInlinePhone] = React.useState('');
   const [printName, setPrintName] = React.useState('');
-  const [scanText, setScanText] = React.useState('');
   const [pickerProductId, setPickerProductId] = React.useState('');
   const [focusedProductId, setFocusedProductId] = React.useState('');
   const [lines, setLines] = React.useState<SaleDraftLine[]>([]);
@@ -112,6 +115,7 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
   const [editDate, setEditDate] = React.useState(businessDate);
   const [editReason, setEditReason] = React.useState('');
   const loadedEditIdRef = React.useRef('');
+  const pendingFocusRowKeyRef = React.useRef<string | null>(null);
 
   const loadData = React.useCallback(async () => {
     const [conRes, balRes, prodRes, sumRes, rateRes, accRes] = await Promise.all([
@@ -146,7 +150,6 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
     setInlineName('');
     setInlinePhone('');
     setPrintName('');
-    setScanText('');
     setPickerProductId('');
     setFocusedProductId('');
     setLines([]);
@@ -279,12 +282,16 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
   );
 
   const appendProductRow = React.useCallback(
-    (product: Product) => {
+    (product: Product, options?: { focusRate?: boolean }) => {
+      const rowKey = createRequestId();
       const defaultRate = getDefaultRateForProduct(product, product.unit, saleType);
+      if (options?.focusRate) {
+        pendingFocusRowKeyRef.current = rowKey;
+      }
       setLines((prev) => [
         ...prev,
         {
-          rowKey: createRequestId(),
+          rowKey,
           productId: product.id,
           entryUnit: product.unit,
           ratePerEnteredUnit: defaultRate,
@@ -299,6 +306,17 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
     },
     [getDefaultRateForProduct, saleType],
   );
+
+  React.useEffect(() => {
+    const rowKey = pendingFocusRowKeyRef.current;
+    if (!rowKey) return;
+    const rateInput = document.getElementById(`sale-rate-${rowKey}`);
+    if (rateInput instanceof HTMLElement) {
+      pendingFocusRowKeyRef.current = null;
+      rateInput.focus();
+      selectElementText(rateInput);
+    }
+  }, [lines]);
 
   const handlePriceTypeChange = (nextType: 'Retail' | 'Wholesale') => {
     setSaleType(nextType);
@@ -321,26 +339,10 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
     );
   };
 
-  const handleScanSubmit = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    const q = scanText.trim().toLowerCase();
-    if (!q) return;
-
-    const activeProducts = products.filter((p) => p.active);
-    const exactMatch =
-      activeProducts.find((p) => p.barcode.toLowerCase() === q || p.sku.toLowerCase() === q) ??
-      activeProducts.find((p) => p.name.toLowerCase() === q || p.nameUr.toLowerCase() === q);
-    if (exactMatch) {
-      appendProductRow(exactMatch);
-      setScanText('');
-    }
-  };
-
   const handlePickProduct = (nextProductId: string) => {
     const product = productMap.get(nextProductId);
     if (product) {
-      appendProductRow(product);
+      appendProductRow(product, { focusRate: true });
     }
     setPickerProductId('');
   };
@@ -653,10 +655,12 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
       align: 'end',
       renderCell: (row, idx) => (
         <Input
+          id={`sale-rate-${row.rowKey}`}
           type="number"
           dir="ltr"
           step="0.01"
           min="0"
+          aria-label={`${t('sale.rateCol')} ${idx + 1}`}
           value={row.ratePerEnteredUnit}
           onFocus={() => setFocusedProductId(row.productId)}
           onChange={(e) => {
@@ -810,6 +814,8 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
           dir="ltr"
           min="0"
           step={getUnitStep(row.entryUnit)}
+          data-kb-enter-target="#sale-item-picker"
+          aria-label={`${t('purchase.bonusCol')} ${idx + 1}`}
           value={row.bonusQty}
           onChange={(e) => {
             const nextBonus = e.target.value;
@@ -1007,24 +1013,15 @@ export function SaleEntryPage({ mode }: SaleEntryPageProps) {
             </div>
           ) : null}
 
-          <div className="mt-2 grid gap-2 border-t border-line-soft pt-2 md:grid-cols-2">
-            <FormField compact label={t('purchase.scanPlaceholder')}>
-              <Input
-                type="text"
-                className={COMPACT_INPUT_CLASS}
-                value={scanText}
-                onChange={(e) => setScanText(e.target.value)}
-                onKeyDown={handleScanSubmit}
-                placeholder={t('purchase.scanPlaceholder')}
-              />
-            </FormField>
-
+          <div className="mt-2 border-t border-line-soft pt-2">
             <FormField compact label={t('sale.addItemLabel')}>
               <SearchCombobox
+                id="sale-item-picker"
                 className={COMPACT_INPUT_CLASS}
                 options={productOptions}
                 value={pickerProductId}
                 onChange={handlePickProduct}
+                onAfterSelect={() => {}}
                 placeholder={t('purchase.selectProductPlaceholder')}
                 emptyText={t('common.noRecords')}
                 ariaLabel={t('sale.addItemLabel')}

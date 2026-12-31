@@ -762,7 +762,7 @@ export function StockReturnPage() {
             <DialogTitle>{t('purchaseReturn.browseBills')}</DialogTitle>
           </DialogHeader>
           <DialogBody className="space-y-3">
-            <div className="grid gap-x-3 gap-y-2 sm:grid-cols-4">
+            <div data-kb-nav="true" className="grid gap-x-3 gap-y-2 sm:grid-cols-4">
               <Input
                 type="text"
                 className={cn(COMPACT_INPUT_CLASS, 'sm:col-span-2')}
@@ -832,10 +832,18 @@ export function StockReturnPage() {
                       return (
                         <tr
                           key={doc.id}
-                          className="cursor-pointer border-b border-line-soft hover:bg-brand-tint"
+                          tabIndex={0}
+                          className="cursor-pointer border-b border-line-soft hover:bg-brand-tint focus:bg-brand-soft focus:outline-none"
                           onClick={() => {
                             handleSelectBill(doc.id);
                             setBrowseOpen(false);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              handleSelectBill(doc.id);
+                              setBrowseOpen(false);
+                            }
                           }}
                         >
                           <td className="px-3 py-2.5 font-semibold text-navy">

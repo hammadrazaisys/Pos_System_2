@@ -34,7 +34,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { PurchaseDocumentModal } from '@/features/purchase/PurchaseDocumentModal';
-import { COMPACT_INPUT_CLASS } from '@/hooks/useKeyboardFormNav';
+import { COMPACT_INPUT_CLASS, selectElementText } from '@/hooks/useKeyboardFormNav';
 
 interface PurchaseDraftLine {
   rowKey: string;
@@ -98,6 +98,7 @@ export function StockPurchasePage() {
   const [savedModalDoc, setSavedModalDoc] = React.useState<TradeDocument | null>(null);
   const [editingDoc, setEditingDoc] = React.useState<TradeDocument | null>(null);
   const loadedEditIdRef = React.useRef('');
+  const pendingFocusRowKeyRef = React.useRef<string | null>(null);
 
   const loadSupplierReferences = React.useCallback(
     async (targetContactId: string, applySuggested: boolean) => {
@@ -292,11 +293,15 @@ export function StockPurchasePage() {
 
   const selectedSupplier = contactId ? (contactMap.get(contactId) ?? null) : null;
 
-  const appendProductRow = React.useCallback((product: Product) => {
+  const appendProductRow = React.useCallback((product: Product, options?: { focusRate?: boolean }) => {
+    const rowKey = createRequestId();
+    if (options?.focusRate) {
+      pendingFocusRowKeyRef.current = rowKey;
+    }
     setLines((prev) => [
       ...prev,
       {
-        rowKey: createRequestId(),
+        rowKey,
         productId: product.id,
         entryUnit: product.unit,
         ratePerEnteredUnit: product.cost,
@@ -310,10 +315,21 @@ export function StockPurchasePage() {
     setFormError('');
   }, []);
 
+  React.useEffect(() => {
+    const rowKey = pendingFocusRowKeyRef.current;
+    if (!rowKey) return;
+    const rateInput = document.getElementById(`purchase-rate-${rowKey}`);
+    if (rateInput instanceof HTMLElement) {
+      pendingFocusRowKeyRef.current = null;
+      rateInput.focus();
+      selectElementText(rateInput);
+    }
+  }, [lines]);
+
   const handlePickProduct = (nextProductId: string) => {
     const product = productMap.get(nextProductId);
     if (product) {
-      appendProductRow(product);
+      appendProductRow(product, { focusRate: true });
     }
     setPickerProductId('');
   };
@@ -591,6 +607,7 @@ export function StockPurchasePage() {
         return (
           <div>
             <Input
+              id={`purchase-rate-${row.rowKey}`}
               type="number"
               dir="ltr"
               step="0.01"
@@ -686,6 +703,8 @@ export function StockPurchasePage() {
               dir="ltr"
               min="0"
               step={getUnitStep(row.entryUnit)}
+              data-kb-enter-target="#purchase-item-picker"
+              aria-label={`${t('purchase.qtyCol', 'Quantity')} ${idx + 1}`}
               value={row.paidQty}
               onFocus={() => setFocusedProductId(row.productId)}
               onChange={(e) => {
@@ -908,10 +927,12 @@ export function StockPurchasePage() {
           <div className="mt-2 border-t border-line-soft pt-2">
             <FormField compact label={t('purchase.addItemLabel')}>
               <SearchCombobox
+                id="purchase-item-picker"
                 className={COMPACT_INPUT_CLASS}
                 options={productOptions}
                 value={pickerProductId}
                 onChange={handlePickProduct}
+                onAfterSelect={() => {}}
                 placeholder={t('purchase.selectProductPlaceholder')}
                 emptyText={t('common.noRecords')}
                 ariaLabel={t('purchase.addItemLabel')}

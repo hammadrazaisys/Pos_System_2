@@ -125,6 +125,61 @@ function findPrimarySubmitButton(
   return buttons.find((b) => !b.closest('[hidden]') && b.tabIndex !== -1) ?? null;
 }
 
+export function focusRelativeField(
+  from: HTMLElement,
+  direction: 1 | -1,
+  container?: HTMLElement | null,
+  options?: {
+    focusSaveAtEnd?: boolean;
+    saveButtonRef?: React.RefObject<HTMLButtonElement | null>;
+  },
+): HTMLElement | null {
+  const scope = container ?? from.closest<HTMLElement>('form, [data-kb-nav="true"]');
+  if (!scope) return null;
+
+  if (direction === 1) {
+    const customTargetSelector = from.getAttribute('data-kb-enter-target');
+    if (customTargetSelector) {
+      const explicitTarget = scope.querySelector<HTMLElement>(customTargetSelector);
+      if (explicitTarget && isVisibleAndEditable(explicitTarget)) {
+        explicitTarget.focus();
+        selectElementText(explicitTarget);
+        return explicitTarget;
+      }
+    }
+  }
+
+  const fields = getEditableFormFields(scope);
+  const currentIndex = fields.indexOf(from);
+  if (currentIndex === -1) return null;
+
+  if (direction === -1) {
+    if (currentIndex > 0) {
+      const prev = fields[currentIndex - 1]!;
+      prev.focus();
+      selectElementText(prev);
+      return prev;
+    }
+    return null;
+  }
+
+  if (currentIndex < fields.length - 1) {
+    const next = fields[currentIndex + 1]!;
+    next.focus();
+    selectElementText(next);
+    return next;
+  }
+
+  if (options?.focusSaveAtEnd !== false) {
+    const saveBtn = findPrimarySubmitButton(scope, options?.saveButtonRef);
+    if (saveBtn) {
+      saveBtn.focus();
+      return saveBtn;
+    }
+  }
+  return null;
+}
+
 function processFormEnterKey(
   event: KeyboardEvent,
   form: HTMLElement,
@@ -145,9 +200,13 @@ function processFormEnterKey(
     return false;
   }
 
-  // Preserve native activation on buttons (including closed combobox triggers), links, and <summary>.
+  // Preserve native activation on buttons, links, and <summary>, except Shift+Enter on closed combobox triggers.
+  const isClosedComboboxButton =
+    target instanceof HTMLButtonElement &&
+    target.getAttribute('role') === 'combobox' &&
+    target.getAttribute('aria-expanded') !== 'true';
   if (
-    target instanceof HTMLButtonElement ||
+    (target instanceof HTMLButtonElement && !(event.shiftKey && isClosedComboboxButton)) ||
     target instanceof HTMLAnchorElement ||
     target.tagName === 'SUMMARY'
   ) {
@@ -173,31 +232,13 @@ function processFormEnterKey(
   }
 
   const fields = getEditableFormFields(form);
-  const currentIndex = fields.indexOf(target);
-  if (currentIndex === -1) return false;
+  if (!fields.includes(target)) return false;
 
   event.preventDefault();
-
-  if (event.shiftKey) {
-    if (currentIndex > 0) {
-      const prev = fields[currentIndex - 1]!;
-      prev.focus();
-      selectElementText(prev);
-    }
-    return true;
-  }
-
-  if (currentIndex < fields.length - 1) {
-    const next = fields[currentIndex + 1]!;
-    next.focus();
-    selectElementText(next);
-    return true;
-  }
-
-  const saveBtn = findPrimarySubmitButton(form, saveButtonRef);
-  if (saveBtn) {
-    saveBtn.focus();
-  }
+  focusRelativeField(target, event.shiftKey ? -1 : 1, form, {
+    focusSaveAtEnd: true,
+    saveButtonRef,
+  });
   return true;
 }
 
@@ -316,15 +357,15 @@ export function useGlobalKeyboardFormNav(routePathname: string) {
     };
   }, []);
 
-  // 2. Auto-focus first editable field when a new dialog containing a <form> opens.
+  // 2. Auto-focus first editable field when a new dialog containing a <form> or [data-kb-nav="true"] opens.
   React.useEffect(() => {
     if (typeof MutationObserver === 'undefined') return;
     const seenDialogs = new WeakSet<Element>();
 
     const focusDialogForm = (dialog: Element) => {
       if (seenDialogs.has(dialog)) return;
-      const form = dialog.querySelector('form');
-      if (!(form instanceof HTMLFormElement)) return;
+      const form = dialog.querySelector('form, [data-kb-nav="true"]');
+      if (!(form instanceof HTMLElement)) return;
       seenDialogs.add(dialog);
       requestAnimationFrame(() => {
         if (!dialog.isConnected) return;
