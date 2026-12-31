@@ -236,7 +236,7 @@ export function HomePage() {
             iS
           </div>
         )}
-        <h1 className="text-center text-[25px] font-semibold tracking-tight text-ink sm:text-[27px]">
+        <h1 className="text-center text-[25px] font-semibold tracking-tight text-ink rtl:tracking-normal sm:text-[27px]">
           <bdi dir="auto">{businessName}</bdi>
         </h1>
       </div>

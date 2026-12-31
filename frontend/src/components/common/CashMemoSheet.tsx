@@ -13,7 +13,8 @@ export interface CashMemoSheetProps {
 }
 
 export function CashMemoSheet({ payload }: CashMemoSheetProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isUrdu = i18n.language === 'ur';
   const labels = getCashMemoLabels(t);
   const docTypeLabel = labels.docTypeLabels[payload.docType];
   const summaryRows = getCashMemoSummaryRows(payload, labels);
@@ -22,7 +23,10 @@ export function CashMemoSheet({ payload }: CashMemoSheetProps) {
   const dateDisplay = formatDisplayDate(payload.date);
 
   return (
-    <article className={`erp-inv-sheet erp-cash-memo erp-cash-memo--${payload.format}`}>
+    <article
+      dir={isUrdu ? 'rtl' : 'ltr'}
+      className={`erp-inv-sheet erp-cash-memo erp-cash-memo--${payload.format}`}
+    >
       <div className="erp-cm-header">
         <div>
           {payload.logoDataUrl ? (

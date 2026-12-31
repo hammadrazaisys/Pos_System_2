@@ -32,8 +32,8 @@ const config: Config = {
         danger: 'rgb(var(--danger-rgb) / <alpha-value>)',
       },
       fontFamily: {
-        sans: ['Inter', 'Arial', 'sans-serif'],
-        urdu: ['"ERP Latin"', '"Jameel Noori Nastaleeq"', '"Jameel Noori Nastaleeq Kasheeda"', 'serif'],
+        sans: ['Inter', '"Jameel Noori Nastaleeq"', '"Jameel Noori Nastaleeq Kasheeda"', 'Arial', 'sans-serif'],
+        urdu: ['Inter', '"Jameel Noori Nastaleeq"', '"Jameel Noori Nastaleeq Kasheeda"', 'serif'],
       },
       borderRadius: {
         lg: '9px',

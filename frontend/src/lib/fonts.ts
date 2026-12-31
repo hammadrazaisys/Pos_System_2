@@ -18,6 +18,12 @@ export async function checkLocalFontAvailability(): Promise<FontAvailabilityRepo
   }
 
   try {
+    if (typeof document.fonts.load === 'function') {
+      await Promise.all([
+        document.fonts.load('13px "Inter"', 'A').catch(() => []),
+        document.fonts.load('14px "Jameel Noori Nastaleeq"', 'اردو').catch(() => []),
+      ]);
+    }
     await document.fonts.ready;
   } catch {
     // Continue to font checks
@@ -27,10 +33,10 @@ export async function checkLocalFontAvailability(): Promise<FontAvailabilityRepo
   let jameelNooriAvailable = false;
 
   try {
-    interAvailable = document.fonts.check('13px "Inter"');
+    interAvailable = document.fonts.check('13px "Inter"', 'A');
     jameelNooriAvailable =
-      document.fonts.check('14px "Jameel Noori Nastaleeq"') ||
-      document.fonts.check('14px "Jameel Noori Nastaleeq Kasheeda"');
+      document.fonts.check('14px "Jameel Noori Nastaleeq"', 'اردو') ||
+      document.fonts.check('14px "Jameel Noori Nastaleeq Kasheeda"', 'اردو');
   } catch {
     // jsdom or restricted environment
   }

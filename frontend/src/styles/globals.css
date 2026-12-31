@@ -25,7 +25,7 @@
     padding: 0;
     background: var(--bg);
     color: var(--ink);
-    font-family: 'Inter', Arial, sans-serif;
+    font-family: var(--app-font);
     font-size: 13px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
@@ -70,7 +70,7 @@
 .num-ltr {
   direction: ltr;
   unicode-bidi: isolate;
-  font-family: 'Inter', Arial, sans-serif;
+  font-family: var(--app-font);
   font-variant-numeric: tabular-nums;
 }
 
@@ -104,47 +104,111 @@
   box-shadow: none;
 }
 
-/* Urdu RTL Nastaleeq optical tuning matching V34 */
-html[dir='rtl'] body {
+/* Ensure explicit RTL Urdu fields and inline aliases use Jameel Noori Nastaleeq even in English mode */
+input[dir='rtl'],
+textarea[dir='rtl'],
+bdi[dir='rtl'] {
   font-family: var(--urdu-font);
+  font-synthesis: none;
+  letter-spacing: 0;
+}
+
+input[dir='rtl'],
+textarea[dir='rtl'] {
+  line-height: 1.85;
+  padding-block: 3px;
+}
+
+input[dir='rtl'].\!h-8 {
+  height: auto !important;
+  min-height: 34px !important;
+}
+
+bdi[dir='rtl'] {
+  line-height: 1.75;
+}
+
+/* Urdu RTL Nastaleeq optical tuning across entire app (including portals, dialogs, dropdowns, tables, validation) */
+html[dir='rtl'],
+html[lang='ur'],
+html[dir='rtl'] body,
+html[lang='ur'] body,
+html[dir='rtl'] [role='dialog'],
+html[dir='rtl'] [role='listbox'],
+html[dir='rtl'] [role='menu'],
+[dir='rtl'] {
+  font-family: var(--urdu-font);
+  font-synthesis: none;
+}
+
+html[dir='rtl'] body,
+html[lang='ur'] body {
   font-size: 13px;
   line-height: 1.85;
   overflow-x: hidden;
 }
 
-html[dir='rtl'] h1,
-html[dir='rtl'] h2,
-html[dir='rtl'] h3,
-html[dir='rtl'] .brand-title {
-  letter-spacing: 0;
+html[dir='rtl'] :is(button, input, select, textarea, option, optgroup, label):not([type='number']):not([type='tel']):not([type='date']):not([type='password']):not([type='email']):not([data-ltr='true']):not(.erp-shortcut-kbd) {
+  font-family: inherit;
+}
+
+html[dir='rtl'] :is(input, textarea)::placeholder {
+  font-family: inherit;
+  line-height: 1.85;
+}
+
+html[dir='rtl'] :is(h1, h2, h3, h4, .brand-title, .tracking-tight, .erp-cm-biz-name, .erp-cm-heading),
+[dir='rtl'] :is(h1, h2, h3, h4, .erp-cm-thanks) {
+  letter-spacing: 0 !important;
   font-synthesis: none;
   overflow-wrap: anywhere;
 }
 
 html[dir='rtl'] h1 {
   font-size: 22px;
-  line-height: 1.7;
+  line-height: 1.75;
 }
 
 html[dir='rtl'] h2 {
   font-size: 16px;
+  line-height: 1.75;
+}
+
+html[dir='rtl'] h3,
+html[dir='rtl'] h4 {
+  font-size: 14px;
   line-height: 1.7;
 }
 
-html[dir='rtl'] h3 {
-  font-size: 14px;
-  line-height: 1.65;
+html[dir='rtl'] :is(.leading-tight, .leading-snug, .leading-none, [class*='leading-[1.15]']) {
+  line-height: 1.75;
+}
+
+html[dir='rtl'] .truncate {
+  line-height: 1.75;
+  padding-block: 1px;
+}
+
+html[dir='rtl'] :is(label, [role='alert']) {
+  line-height: 1.8;
 }
 
 html[dir='rtl'] input[type='number'],
 html[dir='rtl'] input[type='tel'],
 html[dir='rtl'] input[type='date'],
 html[dir='rtl'] input[type='password'],
+html[dir='rtl'] input[type='email'],
 html[dir='rtl'] input[data-ltr='true'],
-html[dir='rtl'] select[data-ltr='true'],
+html[dir='rtl'] select[data-ltr='true'] {
+  font-family: 'Inter', Arial, sans-serif;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Numeric cells keep tabular Inter digits while allowing any inline Urdu status words to render in Jameel Noori Nastaleeq */
 html[dir='rtl'] .num,
 html[dir='rtl'] td.num {
-  font-family: 'Inter', Arial, sans-serif;
+  font-family: var(--urdu-font);
   direction: ltr;
   unicode-bidi: isolate;
 }
@@ -167,20 +231,38 @@ html[dir='rtl'] input[type='number'],
 html[dir='rtl'] input[type='tel'],
 html[dir='rtl'] input[type='date'],
 html[dir='rtl'] input[type='password'],
+html[dir='rtl'] input[type='email'],
 html[dir='rtl'] input[data-ltr='true'] {
   text-align: left;
 }
 
-html[dir='rtl'] input:not([type='checkbox']):not([type='radio']):not([type='number']):not([type='tel']):not([type='date']):not([type='password']),
+html[dir='rtl'] input:not([type='checkbox']):not([type='radio']):not([type='number']):not([type='tel']):not([type='date']):not([type='password']):not([type='email']):not([data-ltr='true']),
 html[dir='rtl'] select:not([data-ltr='true']),
 html[dir='rtl'] textarea {
   line-height: 1.85;
+  padding-block: 3px;
 }
 
 html[dir='rtl'] .btn-erp,
 html[dir='rtl'] .nav-item,
-html[dir='rtl'] .subnav-item {
+html[dir='rtl'] .subnav-item,
+html[dir='rtl'] [role='combobox'] {
   line-height: 1.8;
+}
+
+html[dir='rtl'] .erp-table-scroll > table > thead th,
+html[dir='rtl'] .erp-table-scroll > table > tbody td,
+html[dir='rtl'] .erp-table-scroll > table > tfoot td {
+  line-height: 1.8;
+}
+
+html[dir='rtl'] input.\!h-8:not([type='number']):not([type='tel']):not([type='date']):not([type='password']):not([type='email']):not([data-ltr='true']),
+html[dir='rtl'] select.\!h-8:not([data-ltr='true']),
+html[dir='rtl'] .erp-grid-compact input:not([type='checkbox']):not([type='radio']):not([type='number']):not([type='tel']):not([type='date']):not([type='password']):not([type='email']):not([data-ltr='true']),
+html[dir='rtl'] .erp-grid-compact select:not([data-ltr='true']),
+html[dir='rtl'] .erp-grid-compact [role='combobox'] {
+  height: auto !important;
+  min-height: 34px !important;
 }
 
 /* Home shortcut grid — balanced 4-column layout for 12 shortcuts */
@@ -368,6 +450,7 @@ html[dir='rtl'] .subnav-item {
     background: #ffffff !important;
     color: #262626 !important;
     width: 100% !important;
+    font-family: var(--app-font) !important;
   }
 
   #erp-print-root.erp-print-thermal {
@@ -473,6 +556,21 @@ html[dir='rtl'] .subnav-item {
   .erp-inv-sheet:last-child {
     break-after: auto;
     page-break-after: auto;
+  }
+
+  #erp-print-root[dir='rtl'] {
+    font-family: var(--urdu-font) !important;
+    font-synthesis: none;
+  }
+
+  #erp-print-root[dir='rtl'] .erp-print-doc {
+    line-height: 1.8;
+  }
+
+  #erp-print-root[dir='rtl'] .erp-print-table td.num {
+    font-family: var(--urdu-font);
+    direction: ltr;
+    unicode-bidi: isolate;
   }
 
   .erp-cash-memo {
@@ -861,10 +959,42 @@ html[dir='rtl'] .subnav-item {
   font-weight: 700;
 }
 
+.erp-cash-memo[dir='rtl'],
+[dir='rtl'] .erp-cash-memo {
+  font-family: var(--urdu-font);
+  font-synthesis: none;
+}
+
+.erp-cash-memo[dir='rtl'].erp-cash-memo--80mm,
+[dir='rtl'] .erp-cash-memo--80mm {
+  line-height: 1.7;
+}
+
+.erp-cash-memo[dir='rtl'].erp-cash-memo--A5,
+[dir='rtl'] .erp-cash-memo--A5 {
+  line-height: 1.75;
+}
+
+.erp-cash-memo[dir='rtl'].erp-cash-memo--A4,
+[dir='rtl'] .erp-cash-memo--A4 {
+  line-height: 1.8;
+}
+
+.erp-cash-memo[dir='rtl'] .erp-cm-biz-name,
+[dir='rtl'] .erp-cash-memo .erp-cm-biz-name,
+.erp-cash-memo[dir='rtl'] .erp-cm-heading,
+[dir='rtl'] .erp-cash-memo .erp-cm-heading {
+  letter-spacing: 0;
+}
+
 .erp-cm-thanks {
   margin-top: 8px;
   text-align: center;
-  font-size: 0.95em;
+  font-family: var(--urdu-font);
+  font-size: 0.98em;
+  line-height: 1.9;
+  letter-spacing: 0;
+  font-synthesis: none;
   color: #000000;
 }
 

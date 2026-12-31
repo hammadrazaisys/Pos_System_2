@@ -1,5 +1,7 @@
 import { BrowserWindow, dialog, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   exportPdfSchema,
@@ -42,16 +44,44 @@ function assertTrustedSync(event: IpcMainEvent): void {
   }
 }
 
-function wrapPrintDocumentHtml(bodyHtml: string, params: {
-  paperSize: 'A4' | 'A5' | '80mm';
-  thermalHeightMm?: number;
-  landscape?: boolean;
-  title?: string;
-}): string {
+const URDU_FONT_FILE = 'jameel-noori-nastaleeq-regular.ttf';
+let cachedUrduFontDataUri: string | null | undefined;
+
+function resolveBundledUrduFontDataUri(appRoot: string): string | null {
+  if (cachedUrduFontDataUri !== undefined) return cachedUrduFontDataUri;
+  const candidates = [
+    path.join(appRoot, 'frontend', 'dist', URDU_FONT_FILE),
+    ...(process.resourcesPath ? [path.join(process.resourcesPath, 'frontend', 'dist', URDU_FONT_FILE)] : []),
+    path.join(appRoot, 'frontend', 'public', URDU_FONT_FILE),
+  ];
+  const fontPath = candidates.find((p) => fs.existsSync(p));
+  if (!fontPath) {
+    cachedUrduFontDataUri = null;
+    return null;
+  }
+  const b64 = fs.readFileSync(fontPath).toString('base64');
+  cachedUrduFontDataUri = `data:font/ttf;base64,${b64}`;
+  return cachedUrduFontDataUri;
+}
+
+function wrapPrintDocumentHtml(
+  bodyHtml: string,
+  params: {
+    paperSize: 'A4' | 'A5' | '80mm';
+    thermalHeightMm?: number;
+    landscape?: boolean;
+    title?: string;
+  },
+  appRoot?: string,
+): string {
   const pageRule =
     params.paperSize === '80mm'
       ? `@page { size: 80mm ${Math.max(80, Math.round(params.thermalHeightMm ?? 210))}mm; margin: 0; }`
       : `@page { size: ${params.paperSize} ${params.landscape ? 'landscape' : 'portrait'}; margin: 8mm; }`;
+  const urduFontDataUri = appRoot ? resolveBundledUrduFontDataUri(appRoot) : null;
+  const urduFontSrc = urduFontDataUri
+    ? `url('${urduFontDataUri}') format('truetype'), local('Jameel Noori Nastaleeq'), local('Jameel Noori Nastaleeq Regular')`
+    : `local('Jameel Noori Nastaleeq'), local('Jameel Noori Nastaleeq Regular')`;
 
   return `<!doctype html>
 <html>
@@ -61,8 +91,26 @@ function wrapPrintDocumentHtml(bodyHtml: string, params: {
 <title>${(params.title ?? 'Print').replace(/</g, '&lt;')}</title>
 <style>
   ${pageRule}
+  @font-face {
+    font-family: 'Jameel Noori Nastaleeq';
+    src: ${urduFontSrc};
+    unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+    font-display: block;
+  }
+  @font-face {
+    font-family: 'Jameel Noori Nastaleeq Kasheeda';
+    src: local('Jameel Noori Nastaleeq Kasheeda');
+    unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+    font-display: swap;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 0; font-family: 'Inter', 'Jameel Noori Nastaleeq', Arial, sans-serif; color: #262626; background: #fff; }
+  body { margin: 0; padding: 0; font-family: 'Inter', 'Jameel Noori Nastaleeq', 'Jameel Noori Nastaleeq Kasheeda', Arial, sans-serif; color: #262626; background: #fff; }
+  [dir='rtl'], [dir='rtl'] .erp-cash-memo, .erp-cash-memo[dir='rtl'] { font-family: 'Inter', 'Jameel Noori Nastaleeq', 'Jameel Noori Nastaleeq Kasheeda', serif; font-synthesis: none; }
+  [dir='rtl'] .erp-print-doc { line-height: 1.8; }
+  [dir='rtl'] .erp-print-head h2, [dir='rtl'] .erp-print-title, [dir='rtl'] .erp-print-sec-title, [dir='rtl'] .erp-cm-biz-name, [dir='rtl'] .erp-cm-heading { letter-spacing: 0; }
+  [dir='rtl'] .erp-cash-memo--80mm, .erp-cash-memo[dir='rtl'].erp-cash-memo--80mm { line-height: 1.7; }
+  [dir='rtl'] .erp-cash-memo--A5, .erp-cash-memo[dir='rtl'].erp-cash-memo--A5 { line-height: 1.75; }
+  [dir='rtl'] .erp-cash-memo--A4, .erp-cash-memo[dir='rtl'].erp-cash-memo--A4 { line-height: 1.8; }
   table { border-collapse: collapse; width: 100%; }
   .erp-print-head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #892426; padding-bottom: 8px; margin-bottom: 12px; }
   .erp-print-head h2 { margin: 0; font-size: 16px; color: #892426; }
@@ -134,7 +182,7 @@ function wrapPrintDocumentHtml(bodyHtml: string, params: {
   .erp-cm-sum-row { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
   .erp-cm-sum-row--total { border-top: 1px solid #000000; border-bottom: 1px solid #000000; margin: 2px 0; padding: 2.5px 0; font-weight: 700; }
   .erp-cm-sum-row--strong { border-top: 1px solid #000000; margin-top: 2px; padding-top: 2.5px; font-weight: 700; }
-  .erp-cm-thanks { margin-top: 8px; text-align: center; font-size: 0.95em; color: #000000; }
+  .erp-cm-thanks { margin-top: 8px; text-align: center; font-family: 'Inter', 'Jameel Noori Nastaleeq', 'Jameel Noori Nastaleeq Kasheeda', serif; font-size: 0.98em; line-height: 1.9; letter-spacing: 0; font-synthesis: none; color: #000000; }
   .erp-cm-footer { margin-top: 6px; border-top: 1px solid #000000; padding-top: 4px; text-align: center; font-size: 0.86em; color: #000000; break-inside: avoid; page-break-inside: avoid; }
 </style>
 </head>
@@ -157,14 +205,18 @@ async function withPrintWindow<T>(
     },
   });
 
+  // Load via a temporary HTML file so an embedded offline Urdu TTF (~14 MB base64)
+  // never hits Chromium's 2 MB data: URL limit.
+  const tempHtmlPath = path.join(os.tmpdir(), `isysware-print-${crypto.randomBytes(6).toString('hex')}.html`);
   try {
-    const dataUrl = `data:text/html;charset=utf-8,${encodeURIComponent(wrappedHtml)}`;
-    await printWin.loadURL(dataUrl);
+    await fs.promises.writeFile(tempHtmlPath, wrappedHtml, 'utf8');
+    await printWin.loadFile(tempHtmlPath);
     return await fn(printWin);
   } finally {
     if (!printWin.isDestroyed()) {
       printWin.close();
     }
+    fs.promises.rm(tempHtmlPath, { force: true }).catch(() => undefined);
   }
 }
 
@@ -404,7 +456,7 @@ export function registerIpcHandlers(ctx: IpcContext): void {
   ipcMain.handle('desktop:print-html', async (event, rawInput: unknown) => {
     assertTrustedInvoke(event);
     const input = printHtmlSchema.parse(rawInput);
-    const wrapped = wrapPrintDocumentHtml(input.html, input);
+    const wrapped = wrapPrintDocumentHtml(input.html, input, ctx.appRoot);
 
     return withPrintWindow(wrapped, (printWin) => {
       return new Promise<{ ok: boolean; cancelled?: boolean; error?: string }>((resolve) => {
@@ -456,7 +508,7 @@ export function registerIpcHandlers(ctx: IpcContext): void {
       throw new Error('Cannot overwrite protected database or application files.');
     }
 
-    const wrapped = wrapPrintDocumentHtml(input.html, input);
+    const wrapped = wrapPrintDocumentHtml(input.html, input, ctx.appRoot);
     const pdfBuffer = await withPrintWindow(wrapped, async (printWin) => {
       const pageSize =
         input.paperSize === '80mm'
