@@ -11,6 +11,7 @@ import {
   computeProfitAndLoss,
   computeTrialBalance,
   isRouteAllowed,
+  journalLineMatchesEntity,
   sumAccountDrCr,
   type BalanceSheetReport,
   type ChartAccount,
@@ -57,6 +58,8 @@ function toJournalEntryDto(row: {
     accountCode: string;
     debitPaisa: bigint;
     creditPaisa: bigint;
+    contactId: string | null;
+    employeeId: string | null;
     note: string;
   }>;
 }): JournalEntry {
@@ -67,6 +70,7 @@ function toJournalEntryDto(row: {
     type: row.entryType as JournalEntry['type'],
     desc: row.description,
     contactId: row.contactId ?? row.employeeId ?? undefined,
+    employeeId: row.employeeId ?? undefined,
     sourceId: row.sourceId ?? undefined,
     actorName: row.actorName,
     createdAt: row.createdAt.toISOString(),
@@ -75,6 +79,8 @@ function toJournalEntryDto(row: {
         accountCode: l.accountCode,
         debitPaisa: fromDbPaisa(l.debitPaisa, 'JournalLine.debitPaisa'),
         creditPaisa: fromDbPaisa(l.creditPaisa, 'JournalLine.creditPaisa'),
+        contactId: l.contactId ?? undefined,
+        employeeId: l.employeeId ?? undefined,
         note: l.note || undefined,
       }),
     ),
@@ -342,7 +348,7 @@ export async function getDailyTransactionsReport(params: {
       (j) =>
         (!params.fromDate || j.date >= params.fromDate) &&
         (!params.toDate || j.date <= params.toDate) &&
-        (!params.entryType || j.type === params.entryType) &&
+        (!params.entryType || j.type.toLowerCase() === params.entryType.toLowerCase()) &&
         (!q ||
           `${j.ref} ${j.type} ${j.desc} ${j.actorName}`.toLowerCase().includes(q)),
     );
@@ -421,9 +427,13 @@ export async function getContactLedgerReport(params: {
 
     const periodJournals = journals.filter(
       (j) =>
-        j.contactId === contact.id &&
         (!params.fromDate || j.date >= params.fromDate) &&
-        (!params.toDate || j.date <= params.toDate),
+        (!params.toDate || j.date <= params.toDate) &&
+        j.lines.some(
+          (l) =>
+            targetCodes.has(l.accountCode) &&
+            journalLineMatchesEntity(j, l, contact.id, false),
+        ),
     );
 
     const returnRefs = periodJournals.map((j) => j.ref);
@@ -499,12 +509,10 @@ export async function getContactLedgerReport(params: {
           })
         : Promise.resolve([]),
     ]);
-    const tradeRefByDocId = new Map(
-      sourceTradeDocs.filter((d) => !d.isOpening).map((d) => [d.id, d.ref]),
-    );
+    const tradeRefByDocId = new Map(sourceTradeDocs.map((d) => [d.id, d.ref]));
     const returnSourceRefById = new Map(
       sourceReturnDocs
-        .filter((r) => r.sourceDoc && !r.sourceDoc.isOpening)
+        .filter((r) => Boolean(r.sourceDoc))
         .map((r) => [r.id, r.sourceDoc.ref]),
     );
 
@@ -538,6 +546,7 @@ export async function getContactLedgerReport(params: {
         const byAcct = new Map<string, { debitPaisa: number; creditPaisa: number; notes: string[] }>();
         for (const l of j.lines) {
           if (!targetCodes.has(l.accountCode)) continue;
+          if (!journalLineMatchesEntity(j, l, contact.id, false)) continue;
           const cur = byAcct.get(l.accountCode) ?? { debitPaisa: 0, creditPaisa: 0, notes: [] };
           cur.debitPaisa += l.debitPaisa;
           cur.creditPaisa += l.creditPaisa;
@@ -568,6 +577,7 @@ export async function getContactLedgerReport(params: {
 
       for (const l of j.lines) {
         if (!targetCodes.has(l.accountCode)) continue;
+        if (!journalLineMatchesEntity(j, l, contact.id, false)) continue;
         rows.push({
           entryId: j.id,
           ref: j.ref,
@@ -696,10 +706,11 @@ export async function getEmployeeLedgerReport(params: {
     const empIds = new Set(employees.map((e) => e.id));
     const entries = journals.filter(
       (j) =>
-        j.contactId &&
-        empIds.has(j.contactId) &&
         (!params.fromDate || j.date >= params.fromDate) &&
-        (!params.toDate || j.date <= params.toDate),
+        (!params.toDate || j.date <= params.toDate) &&
+        Array.from(empIds).some((empId) =>
+          j.lines.some((l) => journalLineMatchesEntity(j, l, empId, true)),
+        ),
     );
 
     return {
@@ -870,6 +881,28 @@ export async function getProductLedgerReport(params: {
   });
 }
 
+function computeReturnLineGoodsPaisa(rl: {
+  totalPaisa: bigint;
+  sourceDocLine?: { totalPaisa: bigint; chargesAllocatedPaisa: bigint } | null;
+}): number {
+  const retTotalPaisa = fromDbPaisa(rl.totalPaisa, 'ReturnLine.totalPaisa');
+  const origTotalPaisa = rl.sourceDocLine
+    ? fromDbPaisa(rl.sourceDocLine.totalPaisa, 'sourceDocLine.totalPaisa')
+    : 0;
+  const chargesAllocPaisa = rl.sourceDocLine
+    ? fromDbPaisa(rl.sourceDocLine.chargesAllocatedPaisa, 'sourceDocLine.chargesAllocatedPaisa')
+    : 0;
+  const chargesPortionPaisa =
+    origTotalPaisa > 0 && chargesAllocPaisa > 0
+      ? new Decimal(chargesAllocPaisa)
+          .mul(retTotalPaisa)
+          .div(origTotalPaisa)
+          .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
+          .toNumber()
+      : 0;
+  return Math.max(0, retTotalPaisa - chargesPortionPaisa);
+}
+
 export async function getSalesSummaryReport(params: {
   fromDate?: string;
   toDate?: string;
@@ -897,16 +930,41 @@ export async function getSalesSummaryReport(params: {
             }
           : {}),
       },
-      include: { returns: true, contact: { select: { name: true, nameUr: true, code: true } } },
+      include: {
+        lines: {
+          orderBy: { lineIndex: 'asc' },
+          select: {
+            productId: true,
+            productName: true,
+            productNameUr: true,
+            totalEntryQty: true,
+            entryUnit: true,
+          },
+        },
+        returns: {
+          include: {
+            lines: {
+              select: {
+                totalPaisa: true,
+                sourceDocLine: { select: { totalPaisa: true, chargesAllocatedPaisa: true } },
+              },
+            },
+          },
+        },
+        contact: { select: { name: true, nameUr: true, code: true } },
+      },
       orderBy: [{ businessDate: 'desc' }, { createdAt: 'desc' }],
     });
     const q = params.search?.trim().toLowerCase();
     const docs = q
-      ? rawDocs.filter((d) =>
-          `${d.ref} ${d.printName ?? ''} ${d.actorName} ${d.contact?.name ?? ''} ${d.contact?.nameUr ?? ''} ${d.contact?.code ?? ''}`
+      ? rawDocs.filter((d) => {
+          const itemsText = d.lines
+            .map((l) => `${l.productName} ${l.productNameUr ?? ''}`)
+            .join(' ');
+          return `${d.ref} ${d.printName ?? ''} ${d.actorName} ${d.contact?.name ?? ''} ${d.contact?.nameUr ?? ''} ${d.contact?.code ?? ''} ${itemsText}`
             .toLowerCase()
-            .includes(q),
-        )
+            .includes(q);
+        })
       : rawDocs;
 
     let grossSalesPaisa = 0;
@@ -924,11 +982,17 @@ export async function getSalesSummaryReport(params: {
         (acc, r) => acc + fromDbPaisa(r.totalPaisa, 'ret.total'),
         0,
       );
+      const retGoodsTotal = d.returns.reduce((acc, r) => {
+        if (r.lines.length === 0) {
+          return acc + fromDbPaisa(r.totalPaisa, 'ret.total');
+        }
+        return acc + r.lines.reduce((la, rl) => la + computeReturnLineGoodsPaisa(rl), 0);
+      }, 0);
       const retCost = d.returns.reduce(
         (acc, r) => acc + fromDbPaisa(r.costPaisa, 'ret.cost'),
         0,
       );
-      const docNet = fromDbPaisa(d.netPaisa, 'doc.netPaisa') - retTotal;
+      const docNet = fromDbPaisa(d.netPaisa, 'doc.netPaisa') - retGoodsTotal;
       grossSalesPaisa += fromDbPaisa(d.grossPaisa, 'doc.grossPaisa');
       discountsPaisa +=
         fromDbPaisa(d.itemDiscountPaisa, 'doc.itemDisc') +
@@ -973,6 +1037,13 @@ export async function getSalesSummaryReport(params: {
         costPaisa: fromDbPaisa(d.costPaisa, 'doc.costPaisa'),
         returnedPaisa: d.returns.reduce((acc, r) => acc + fromDbPaisa(r.totalPaisa, 'r.total'), 0),
         actorName: d.actorName,
+        lines: d.lines.map((l) => ({
+          productId: l.productId,
+          productName: l.productName,
+          productNameUr: l.productNameUr || undefined,
+          qty: l.totalEntryQty,
+          unit: l.entryUnit,
+        })),
       })),
     };
   });
@@ -1002,16 +1073,32 @@ export async function getPurchaseSummaryReport(params: {
             }
           : {}),
       },
-      include: { returns: true, contact: { select: { name: true, nameUr: true, code: true } } },
+      include: {
+        lines: {
+          orderBy: { lineIndex: 'asc' },
+          select: {
+            productId: true,
+            productName: true,
+            productNameUr: true,
+            totalEntryQty: true,
+            entryUnit: true,
+          },
+        },
+        returns: true,
+        contact: { select: { name: true, nameUr: true, code: true } },
+      },
       orderBy: [{ businessDate: 'desc' }, { createdAt: 'desc' }],
     });
     const q = params.search?.trim().toLowerCase();
     const docs = q
-      ? rawDocs.filter((d) =>
-          `${d.ref} ${d.supplierRef ?? ''} ${d.supplierPurchaseRef ?? ''} ${d.actorName} ${d.contact?.name ?? ''} ${d.contact?.nameUr ?? ''} ${d.contact?.code ?? ''}`
+      ? rawDocs.filter((d) => {
+          const itemsText = d.lines
+            .map((l) => `${l.productName} ${l.productNameUr ?? ''}`)
+            .join(' ');
+          return `${d.ref} ${d.supplierRef ?? ''} ${d.supplierPurchaseRef ?? ''} ${d.actorName} ${d.contact?.name ?? ''} ${d.contact?.nameUr ?? ''} ${d.contact?.code ?? ''} ${itemsText}`
             .toLowerCase()
-            .includes(q),
-        )
+            .includes(q);
+        })
       : rawDocs;
 
     let grossPurchasesPaisa = 0;
@@ -1060,6 +1147,13 @@ export async function getPurchaseSummaryReport(params: {
         paidPaisa: fromDbPaisa(d.paidPaisa, 'doc.paidPaisa'),
         returnedPaisa: d.returns.reduce((acc, r) => acc + fromDbPaisa(r.totalPaisa, 'r.total'), 0),
         actorName: d.actorName,
+        lines: d.lines.map((l) => ({
+          productId: l.productId,
+          productName: l.productName,
+          productNameUr: l.productNameUr || undefined,
+          qty: l.totalEntryQty,
+          unit: l.entryUnit,
+        })),
       })),
     };
   });
@@ -1190,7 +1284,13 @@ export async function getProductProfitabilityReport(params: {
               }
             : {}),
         },
-        include: { lines: true },
+        include: {
+          lines: {
+            include: {
+              sourceDocLine: { select: { totalPaisa: true, chargesAllocatedPaisa: true } },
+            },
+          },
+        },
       }),
     ]);
 
@@ -1217,7 +1317,8 @@ export async function getProductProfitabilityReport(params: {
           cogsPaisa: 0,
         };
         cur.soldQty = cur.soldQty.plus(new Decimal(line.baseTotalQty));
-        cur.grossSalesPaisa += fromDbPaisa(line.totalPaisa, 'TradeDocumentLine.totalPaisa');
+        // Match P&L Net Sales (4000/4010): exclude allocated invoice charges (4100 Other Operating Income)
+        cur.grossSalesPaisa += fromDbPaisa(line.netPaisa, 'TradeDocumentLine.netPaisa');
         cur.cogsPaisa += fromDbPaisa(line.costPaisa ?? 0n, 'TradeDocumentLine.costPaisa');
         accMap.set(line.productId, cur);
       }
@@ -1234,7 +1335,7 @@ export async function getProductProfitabilityReport(params: {
           cogsPaisa: 0,
         };
         cur.returnedQty = cur.returnedQty.plus(new Decimal(rl.returnedBaseQty));
-        cur.returnsPaisa += fromDbPaisa(rl.totalPaisa, 'ReturnLine.totalPaisa');
+        cur.returnsPaisa += computeReturnLineGoodsPaisa(rl);
         cur.cogsPaisa -= fromDbPaisa(rl.costPaisa, 'ReturnLine.costPaisa');
         accMap.set(rl.productId, cur);
       }

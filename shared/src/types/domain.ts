@@ -273,6 +273,8 @@ export interface JournalLine {
   accountCode: string;
   debitPaisa: number;
   creditPaisa: number;
+  contactId?: string;
+  employeeId?: string;
   note?: string;
 }
 
@@ -293,6 +295,7 @@ export interface JournalEntry {
     | 'JV';
   desc: string;
   contactId?: string;
+  employeeId?: string;
   sourceId?: string;
   actorName: string;
   createdAt: string;
@@ -993,6 +996,14 @@ export interface ProductLedgerReport {
   rows: ProductLedgerReportRow[];
 }
 
+export interface SummaryDocumentLine {
+  productId: string;
+  productName: string;
+  productNameUr?: string;
+  qty: string;
+  unit: string;
+}
+
 export interface SalesSummaryReportRow {
   id: string;
   ref: string;
@@ -1004,6 +1015,7 @@ export interface SalesSummaryReportRow {
   costPaisa?: number;
   returnedPaisa: number;
   actorName: string;
+  lines?: SummaryDocumentLine[];
 }
 
 export interface SalesSummaryReport {
@@ -1036,6 +1048,7 @@ export interface PurchaseSummaryReportRow {
   paidPaisa: number;
   returnedPaisa: number;
   actorName: string;
+  lines?: SummaryDocumentLine[];
 }
 
 export interface PurchaseSummaryReport {
@@ -1072,9 +1085,10 @@ export interface ExpensesDetailReportRow {
   ref: string;
   date: string;
   accountCode: string;
+  accountName: string;
+  description: string;
   paymentAccountCode: string;
   amountPaisa: number;
-  note: string;
   actorName: string;
 }
 

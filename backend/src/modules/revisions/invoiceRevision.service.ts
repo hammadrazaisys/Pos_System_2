@@ -1033,7 +1033,7 @@ export async function editInvoice(
         const journal = await createPostedJournalEntry(tx, {
           ref: adjRef,
           businessDate: targetDate,
-          entryType: 'adjustment',
+          entryType: 'Adjustment',
           description: `Invoice Edit ${doc.ref}: ${editReason}`,
           contactId: targetContactId,
           sourceType: 'TradeDocument',

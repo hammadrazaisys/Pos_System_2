@@ -245,6 +245,17 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
   }, [pnlReport, invalidDateRange, t]);
 
   // 2) Sale Summary & Stock Purchase — from /api/reports/sales-summary & /api/reports/purchase-summary
+  const formatSummaryItems = React.useCallback(
+    (lines?: SalesSummaryReport['rows'][number]['lines']) => {
+      if (!lines || lines.length === 0) return '';
+      return lines
+        .map((l) => (isUrdu && l.productNameUr ? l.productNameUr : l.productName))
+        .filter(Boolean)
+        .join(', ');
+    },
+    [isUrdu],
+  );
+
   const tradeDocs = React.useMemo(() => {
     if (invalidDateRange) return [];
     if (kind === 'salesSummary') {
@@ -258,6 +269,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
           printName: '',
           totalPaisa: r.totalPaisa,
           paidPaisa: r.paidPaisa,
+          lines: r.lines ?? [],
         },
         paidThroughEndDate: r.paidPaisa,
       }));
@@ -273,6 +285,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
           printName: '',
           totalPaisa: r.totalPaisa,
           paidPaisa: r.paidPaisa,
+          lines: r.lines ?? [],
         },
         paidThroughEndDate: r.paidPaisa,
       }));
@@ -448,21 +461,77 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
         { label: t('reports.statementLine'), kind: 'text' },
         { label: t('payments.amount'), kind: 'currency', align: 'right' },
       ];
+      const activeFilterParts: string[] = [];
+      if (categoryFilter) activeFilterParts.push(`${t('products.category')}: ${categoryFilter}`);
+      if (productFilter) {
+        const prod = products.find((p) => p.id === productFilter);
+        activeFilterParts.push(
+          `${t('reports.product')}: ${prod ? `${prod.sku} · ${isUrdu && prod.nameUr ? prod.nameUr : prod.name}` : productFilter}`,
+        );
+      }
+      const sections: ReportExportPayload['sections'] = [
+        {
+          title: t('reports.accrualSubtitle'),
+          columns: cols,
+          rows: pnlRows.map((r) => [
+            { text: r.label },
+            { text: formatPaisa(r.amountPaisa), numeric: r.amountPaisa / 100 },
+          ]),
+        },
+      ];
+      if (prodProfReport && prodProfReport.rows.length > 0) {
+        const profCols: ExportColumnDef[] = [
+          { label: t('reports.product'), kind: 'text' },
+          { label: t('products.category'), kind: 'text' },
+          { label: t('reports.soldQty'), kind: 'qty', align: 'right' },
+          { label: t('reports.returnedQty'), kind: 'qty', align: 'right' },
+          { label: t('reports.netQty'), kind: 'qty', align: 'right' },
+          { label: t('reports.netSales'), kind: 'currency', align: 'right' },
+          { label: t('reports.fifoCogs'), kind: 'currency', align: 'right' },
+          { label: t('reports.grossProfit'), kind: 'currency', align: 'right' },
+          { label: t('reports.grossMargin'), kind: 'text', align: 'right' },
+        ];
+        const totalMarginPct =
+          prodProfReport.totals.netSalesPaisa > 0
+            ? `${((prodProfReport.totals.grossProfitPaisa / prodProfReport.totals.netSalesPaisa) * 100).toFixed(2)}%`
+            : '—';
+        sections.push({
+          title: t('reports.productProfitabilityTitle'),
+          columns: profCols,
+          rows: prodProfReport.rows.map((r) => [
+            { text: `${r.sku} · ${isUrdu && r.nameUr ? r.nameUr : r.name}` },
+            { text: r.category },
+            { text: r.soldQty, numeric: Number(r.soldQty) },
+            { text: r.returnedQty, numeric: Number(r.returnedQty) },
+            { text: r.netSoldQty, numeric: Number(r.netSoldQty) },
+            { text: formatPaisa(r.netSalesPaisa), numeric: r.netSalesPaisa / 100 },
+            { text: formatPaisa(r.fifoCogsPaisa), numeric: r.fifoCogsPaisa / 100 },
+            { text: formatPaisa(r.grossProfitPaisa), numeric: r.grossProfitPaisa / 100 },
+            { text: r.grossMarginPct !== null ? `${r.grossMarginPct.toFixed(2)}%` : '—' },
+          ]),
+          totals: [
+            { text: t('common.total') },
+            { text: '' },
+            { text: '' },
+            { text: '' },
+            { text: '' },
+            { text: formatPaisa(prodProfReport.totals.netSalesPaisa), numeric: prodProfReport.totals.netSalesPaisa / 100 },
+            { text: formatPaisa(prodProfReport.totals.fifoCogsPaisa), numeric: prodProfReport.totals.fifoCogsPaisa / 100 },
+            { text: formatPaisa(prodProfReport.totals.grossProfitPaisa), numeric: prodProfReport.totals.grossProfitPaisa / 100 },
+            { text: totalMarginPct },
+          ],
+        });
+      }
       return {
         title,
         businessName,
         periodLabel,
-        filterSummary: t('reports.accrualSubtitle'),
+        filterSummary:
+          activeFilterParts.length > 0
+            ? `${activeFilterParts.join(' | ')} (${t('reports.pnlProductFilterScope')})`
+            : t('reports.accrualSubtitle'),
         filenameBase: 'Profit_And_Loss',
-        sections: [
-          {
-            columns: cols,
-            rows: pnlRows.map((r) => [
-              { text: r.label },
-              { text: formatPaisa(r.amountPaisa), numeric: r.amountPaisa / 100 },
-            ]),
-          },
-        ],
+        sections,
       };
     }
 
@@ -498,6 +567,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
               printName: '',
               totalPaisa: r.totalPaisa,
               paidPaisa: r.paidPaisa,
+              lines: r.lines ?? [],
             },
             paidThroughEndDate: r.paidPaisa,
           }));
@@ -530,6 +600,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
               printName: '',
               totalPaisa: r.totalPaisa,
               paidPaisa: r.paidPaisa,
+              lines: r.lines ?? [],
             },
             paidThroughEndDate: r.paidPaisa,
           }));
@@ -539,6 +610,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
         { label: t('reports.sourceInvoiceRef'), kind: 'text' },
         { label: t('common.date'), kind: 'text' },
         { label: t('common.contact'), kind: 'text' },
+        { label: t('reports.itemsCol'), kind: 'text' },
         { label: t('accounts.entryType'), kind: 'text' },
         { label: t('reports.invoiceTotal'), kind: 'currency', align: 'right' },
         { label: t('reports.paidThroughEnd'), kind: 'currency', align: 'right' },
@@ -571,6 +643,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                 { text: doc.ref },
                 { text: doc.date },
                 { text: name },
+                { text: formatSummaryItems(doc.lines) || '—' },
                 { text: doc.saleType || t('routes.purchase') },
                 { text: formatPaisa(doc.totalPaisa), numeric: doc.totalPaisa / 100 },
                 { text: formatPaisa(paidThroughEndDate), numeric: paidThroughEndDate / 100 },
@@ -578,6 +651,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
             }),
             totals: [
               { text: t('common.total') },
+              { text: '' },
               { text: '' },
               { text: '' },
               { text: '' },
@@ -830,6 +904,9 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                   {t('common.resetFilters')}
                 </Button>
               </div>
+              <div className="w-full text-[11px] text-muted">
+                {t('reports.pnlProductFilterScope')}
+              </div>
             </div>
           ) : kind === 'customerList' ? (
             <div data-kb-nav="true" className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -970,7 +1047,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
               {prodProfReport ? (
                 <div className="flex min-h-0 flex-1 flex-col gap-1.5">
                   <h3 className="shrink-0 text-[12.5px] font-semibold text-ink">
-                    {t('reports.productProfitabilityTitle', 'Product & Category Profitability (FIFO Gross Margin)')}
+                    {t('reports.productProfitabilityTitle')}
                   </h3>
                   <div className="erp-table-scroll thin-scroll rounded-[6px] border border-line">
                     <table className="w-full border-collapse text-[12.5px]">
@@ -978,13 +1055,13 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                         <tr className="bg-table-head text-table-head-text">
                           <th className="whitespace-nowrap px-3 py-2 text-start font-semibold">{t('reports.product')}</th>
                           <th className="whitespace-nowrap px-3 py-2 text-start font-semibold">{t('products.category')}</th>
-                          <th className="num whitespace-nowrap px-3 py-2 text-end font-semibold">{t('reports.soldQty', 'Sold')}</th>
-                          <th className="num whitespace-nowrap px-3 py-2 text-end font-semibold">{t('reports.returnedQty', 'Returned')}</th>
-                          <th className="num whitespace-nowrap px-3 py-2 text-end font-semibold">{t('reports.netQty', 'Net Qty')}</th>
-                          <th className="num whitespace-nowrap px-3 py-2 text-end font-semibold">{t('reports.netSales', 'Net Sales')}</th>
-                          <th className="num whitespace-nowrap px-3 py-2 text-end font-semibold">{t('reports.fifoCogs', 'FIFO COGS')}</th>
-                          <th className="num whitespace-nowrap px-3 py-2 text-end font-semibold">{t('reports.grossProfit', 'Gross Profit')}</th>
-                          <th className="num whitespace-nowrap px-3 py-2 text-end font-semibold">{t('reports.grossMargin', 'Margin %')}</th>
+                          <th className="num whitespace-nowrap px-3 py-2 text-end font-semibold">{t('reports.soldQty')}</th>
+                          <th className="num whitespace-nowrap px-3 py-2 text-end font-semibold">{t('reports.returnedQty')}</th>
+                          <th className="num whitespace-nowrap px-3 py-2 text-end font-semibold">{t('reports.netQty')}</th>
+                          <th className="num whitespace-nowrap px-3 py-2 text-end font-semibold">{t('reports.netSales')}</th>
+                          <th className="num whitespace-nowrap px-3 py-2 text-end font-semibold">{t('reports.fifoCogs')}</th>
+                          <th className="num whitespace-nowrap px-3 py-2 text-end font-semibold">{t('reports.grossProfit')}</th>
+                          <th className="num whitespace-nowrap px-3 py-2 text-end font-semibold">{t('reports.grossMargin')}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1048,7 +1125,7 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                     <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('reports.sourceInvoiceRef')}</th>
                     <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('common.date')}</th>
                     <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('common.contact')}</th>
-                    <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('common.items', 'Items')}</th>
+                    <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('reports.itemsCol')}</th>
                     <th className="whitespace-nowrap px-3 py-2.5 text-start font-semibold">{t('accounts.entryType')}</th>
                     <th className="num whitespace-nowrap px-3 py-2.5 text-end font-semibold">{t('reports.invoiceTotal')}</th>
                     <th className="num whitespace-nowrap px-3 py-2.5 text-end font-semibold">{t('reports.paidThroughEnd')}</th>
@@ -1064,12 +1141,13 @@ export function TradingReportsPage({ kind }: TradingReportsPageProps) {
                     tradeDocs.map(({ doc, paidThroughEndDate }) => {
                       const c = contactById.get(doc.contactId);
                       const name = c ? (isUrdu && c.nameUr ? c.nameUr : c.name) : doc.printName || t('sale.walkIn');
+                      const itemsLabel = formatSummaryItems(doc.lines);
                       return (
                         <tr key={doc.id} className="border-t border-line-soft even:bg-row-alt hover:bg-brand-tint/50">
                           <td className="whitespace-nowrap px-3 py-2.5 font-medium text-ink"><bdi className="num-ltr">{doc.ref}</bdi></td>
                           <td className="num whitespace-nowrap px-3 py-2.5"><bdi dir="ltr">{doc.date}</bdi></td>
                           <td className="px-3 py-2.5">{name}</td>
-                          <td className="px-3 py-2.5 text-muted">{('lines' in doc ? (doc as { lines?: Array<{ productName?: string }> }).lines?.map((l) => l.productName).filter(Boolean).join(', ') : '') || '—'}</td>
+                          <td className="max-w-[260px] truncate px-3 py-2.5 text-muted" title={itemsLabel || undefined}>{itemsLabel || '—'}</td>
                           <td className="whitespace-nowrap px-3 py-2.5 text-muted">{doc.saleType ? t(`sale.${doc.saleType.toLowerCase()}`) : t('routes.purchase')}</td>
                           <td className="num whitespace-nowrap px-3 py-2.5 text-end"><bdi dir="ltr">{formatPaisa(doc.totalPaisa)}</bdi></td>
                           <td className="num whitespace-nowrap px-3 py-2.5 text-end"><bdi dir="ltr">{formatPaisa(paidThroughEndDate)}</bdi></td>

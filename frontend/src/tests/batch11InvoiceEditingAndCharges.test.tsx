@@ -39,12 +39,31 @@ describe('Batch 11: Home Dashboard, Charges Reason, Purchase/Sale Edit & CashMem
     await initOwnerSession();
   });
 
-  it('renders all 11 Home Dashboard shortcuts matching reference and navigates cleanly', async () => {
+  it('renders all 12 approved Home Dashboard shortcuts with keyboard badges and navigates cleanly', async () => {
+    const user = userEvent.setup();
     render(<App />);
-    expect(await screen.findByRole('button', { name: /Cash & Bank Accounts/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Balance Sheet/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Party Ledger/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Customer Recovery/i })).toBeInTheDocument();
+    const expectedLabels = [
+      /Paid Sale/i,
+      /Credit Sale/i,
+      /Purchases/i,
+      /Profit \/ Loss/i,
+      /Receipt From Customer/i,
+      /Payment To Supplier/i,
+      /Receipt From Party/i,
+      /Payment To Party/i,
+      /Customer Ledger/i,
+      /Party Ledger/i,
+      /Supplier Ledger/i,
+      /Expense Payment/i,
+    ];
+    for (const label of expectedLabels) {
+      expect(await screen.findByRole('button', { name: label })).toBeInTheDocument();
+    }
+    const partyLedgerBtn = screen.getByRole('button', { name: /Party Ledger/i });
+    await user.click(partyLedgerBtn);
+    await waitFor(() => {
+      expect(window.location.hash).toContain('party-ledger');
+    });
   });
 
   it('prints chargesReason, hides Dis% on simplified purchase, and distinguishes purchase outstanding balances across 80mm/A5/A4', async () => {
@@ -145,16 +164,25 @@ describe('Batch 11: Home Dashboard, Charges Reason, Purchase/Sale Edit & CashMem
     await user.click(saveBtn);
     expect(await screen.findByText(/No changes detected/i)).toBeInTheDocument();
 
-    // Update charges from 50.00 to 75.00 and save without entering an edit reason
-    const chargesLabel = screen.getAllByText(/^Charges \((Payable|Receivable)\)$/i)[0]!;
-    const chargesInput = chargesLabel.closest('div')!.querySelector('input[type="number"]')!;
-    await user.clear(chargesInput);
-    await user.type(chargesInput, '75.00');
+    // Bill details / Charges inputs are intentionally removed on Stock Purchase UI (aff9325).
+    // Edit item Rate 1 from 100 to 120 without entering an edit reason and verify existing charges are preserved.
+    const rateInput = screen.getByLabelText(/Rate 1/i);
+    await user.clear(rateInput);
+    await user.type(rateInput, '120');
     await user.click(saveBtn);
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Revision History/i })).toBeInTheDocument();
     });
+
+    // Verify existing Rs. 50.00 charges survived the edit (5 * 120 + 50 = 650.00)
+    const reloaded = await erpService.listTradeDocuments('purchase');
+    expect(reloaded.ok).toBe(true);
+    if (reloaded.ok) {
+      const updated = reloaded.data.find((d) => d.id === pur.data.id);
+      expect(updated?.chargesPaisa).toBe(5000);
+      expect(updated?.totalPaisa).toBe(65000);
+    }
 
     await user.click(screen.getByRole('button', { name: /Revision History/i }));
     expect(await screen.findByText('Purchase invoice updated')).toBeInTheDocument();

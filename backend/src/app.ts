@@ -68,6 +68,7 @@ export interface CreateAppOptions {
   loginRateLimitMax?: number;
   desktopToken?: string;
   allowedOrigin?: string;
+  cloudUatMode?: boolean;
 }
 
 function timingSafeTokenEqual(provided: string, expected: string): boolean {
@@ -79,7 +80,8 @@ function timingSafeTokenEqual(provided: string, expected: string): boolean {
 
 export function createApp(options: CreateAppOptions = {}): Express {
   const application = express();
-  if (env.ERP_CLOUD_UAT_MODE) {
+  const cloudUatMode = options.cloudUatMode ?? env.ERP_CLOUD_UAT_MODE;
+  if (cloudUatMode) {
     application.set('trust proxy', 1);
   }
   const desktopToken = options.desktopToken ?? env.ERP_DESKTOP_TOKEN;

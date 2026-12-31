@@ -500,7 +500,13 @@ export function ContactLedgersReportPage({ role }: ContactLedgersReportPageProps
       const summary = employeeLedger.summaries.find((s) => s.employeeId === selectedEntityId);
       const closingPaisa = summary ? summary.staffAdvancePaisa - summary.salaryPayablePaisa : 0;
       const mapped = employeeLedger.entries
-        .filter((j) => j.lines.some((l) => codes.includes(l.accountCode)))
+        .filter((j) =>
+          j.lines.some(
+            (l) =>
+              codes.includes(l.accountCode) &&
+              (l.employeeId === undefined || l.employeeId === selectedEntityId),
+          ),
+        )
         .map((j) => ({
           id: j.id,
           entryId: j.id,
@@ -509,10 +515,18 @@ export function ContactLedgersReportPage({ role }: ContactLedgersReportPageProps
           sourceRefs: j.ref,
           description: j.desc,
           debitPaisa: j.lines
-            .filter((l) => codes.includes(l.accountCode))
+            .filter(
+              (l) =>
+                codes.includes(l.accountCode) &&
+                (l.employeeId === undefined || l.employeeId === selectedEntityId),
+            )
             .reduce((acc, l) => acc + l.debitPaisa, 0),
           creditPaisa: j.lines
-            .filter((l) => codes.includes(l.accountCode))
+            .filter(
+              (l) =>
+                codes.includes(l.accountCode) &&
+                (l.employeeId === undefined || l.employeeId === selectedEntityId),
+            )
             .reduce((acc, l) => acc + l.creditPaisa, 0),
           actorName: j.actorName?.trim() || '',
         }))

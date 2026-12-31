@@ -38,6 +38,8 @@ function toJournalEntryDto(row: {
   ref: string;
   businessDate: string;
   entryType: string;
+  contactId: string | null;
+  employeeId: string | null;
   sourceId: string | null;
   description: string;
   actorName: string;
@@ -46,6 +48,8 @@ function toJournalEntryDto(row: {
     accountCode: string;
     debitPaisa: bigint;
     creditPaisa: bigint;
+    contactId: string | null;
+    employeeId: string | null;
     note: string;
   }>;
 }): JournalEntry {
@@ -55,6 +59,8 @@ function toJournalEntryDto(row: {
     date: row.businessDate,
     type: row.entryType as JournalEntry['type'],
     desc: row.description,
+    contactId: row.contactId ?? row.employeeId ?? undefined,
+    employeeId: row.employeeId ?? undefined,
     sourceId: row.sourceId ?? undefined,
     actorName: row.actorName,
     createdAt: row.createdAt.toISOString(),
@@ -63,6 +69,8 @@ function toJournalEntryDto(row: {
         accountCode: line.accountCode,
         debitPaisa: fromDbPaisa(line.debitPaisa, 'JournalLine.debitPaisa'),
         creditPaisa: fromDbPaisa(line.creditPaisa, 'JournalLine.creditPaisa'),
+        contactId: line.contactId ?? undefined,
+        employeeId: line.employeeId ?? undefined,
         note: line.note || undefined,
       }),
     ),
@@ -222,6 +230,7 @@ export async function postOpeningContact(
             ref: drRef,
             businessDate: input.date,
             entryType: 'Opening',
+            contactId: contact.id,
             sourceType: 'Contact',
             sourceId: contact.id,
             description: `Opening supplier advance: ${contact.name} (${drRef})`,
@@ -269,6 +278,7 @@ export async function postOpeningContact(
             ref: drRef,
             businessDate: input.date,
             entryType: 'Opening',
+            contactId: contact.id,
             sourceType: 'TradeDocument',
             sourceId: doc.id,
             description: `Opening customer receivable: ${contact.name} (${drRef})`,
@@ -303,6 +313,7 @@ export async function postOpeningContact(
             ref: crRef,
             businessDate: input.date,
             entryType: 'Opening',
+            contactId: contact.id,
             sourceType: 'Contact',
             sourceId: contact.id,
             description: `Opening client advance: ${contact.name} (${crRef})`,
@@ -349,6 +360,7 @@ export async function postOpeningContact(
             ref: crRef,
             businessDate: input.date,
             entryType: 'Opening',
+            contactId: contact.id,
             sourceType: 'TradeDocument',
             sourceId: doc.id,
             description: `Opening supplier payable: ${contact.name} (${crRef})`,

@@ -1075,7 +1075,15 @@
     "salaryPayable": "واجب الادا تنخواہ",
     "arSide": "قابلِ وصول",
     "apSide": "قابلِ ادا",
-    "periodRangeHint": "منتخب تاریخ کی حد"
+    "periodRangeHint": "منتخب تاریخ کی حد",
+    "itemsCol": "اشیاء",
+    "productProfitabilityTitle": "مصنوعات اور زمرہ کے لحاظ سے منافع (FIFO)",
+    "pnlProductFilterScope": "زمرہ اور پروڈکٹ فلٹر صرف نیچے دیے گئے مصنوعات منافع کے جدول پر لاگو ہوتے ہیں؛ نفع و نقصان کی رپورٹ مکمل کاروباری اکاؤنٹس دکھاتی ہے۔",
+    "soldQty": "فروخت",
+    "returnedQty": "واپسی",
+    "netQty": "خالص تعداد",
+    "fifoCogs": "FIFO لاگت",
+    "grossMargin": "منافع %"
   },
   "utilities": {
     "closedDayNotAllowed": "یہ کاروباری دن بند ہو چکا ہے۔ بند تاریخوں میں اندراج ممکن نہیں۔",

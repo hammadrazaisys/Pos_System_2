@@ -60,6 +60,8 @@ function toJournalEntryDto(row: {
     accountCode: string;
     debitPaisa: bigint;
     creditPaisa: bigint;
+    contactId: string | null;
+    employeeId: string | null;
     note: string;
   }>;
 }): JournalEntry {
@@ -70,6 +72,7 @@ function toJournalEntryDto(row: {
     type: row.entryType as JournalEntry['type'],
     desc: row.description,
     contactId: row.contactId ?? row.employeeId ?? undefined,
+    employeeId: row.employeeId ?? undefined,
     sourceId: row.sourceId ?? undefined,
     actorName: row.actorName,
     createdAt: row.createdAt.toISOString(),
@@ -78,6 +81,8 @@ function toJournalEntryDto(row: {
         accountCode: l.accountCode,
         debitPaisa: fromDbPaisa(l.debitPaisa, 'JournalLine.debitPaisa'),
         creditPaisa: fromDbPaisa(l.creditPaisa, 'JournalLine.creditPaisa'),
+        contactId: l.contactId ?? undefined,
+        employeeId: l.employeeId ?? undefined,
         note: l.note || undefined,
       }),
     ),

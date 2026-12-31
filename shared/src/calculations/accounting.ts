@@ -7,6 +7,7 @@ import type {
   DayClosingAccountSummary,
   InventoryMovement,
   JournalEntry,
+  JournalLine,
   OpenDaySummary,
   ProfitAndLossReport,
   TradeDocument,
@@ -300,6 +301,46 @@ export function computeBalanceSheet(
   };
 }
 
+export function journalLineMatchesEntity(
+  entry: JournalEntry,
+  line: JournalLine,
+  entityId: string,
+  isEmployee: boolean,
+): boolean {
+  if (isEmployee) {
+    if (line.employeeId !== undefined) return line.employeeId === entityId;
+    if (entry.employeeId !== undefined) return entry.employeeId === entityId;
+    return line.contactId === undefined && entry.contactId === entityId;
+  }
+  if (line.contactId !== undefined) return line.contactId === entityId;
+  if (line.employeeId !== undefined) return false;
+  if (entry.employeeId !== undefined && entry.contactId === entry.employeeId) return false;
+  return entry.contactId === entityId;
+}
+
+function sumEntityAccountDrCr(
+  journals: JournalEntry[],
+  entityId: string,
+  accountCode: string,
+  isEmployee: boolean,
+): { debitPaisa: number; creditPaisa: number; signedPaisa: number } {
+  let debitPaisa = 0;
+  let creditPaisa = 0;
+  for (const entry of journals) {
+    for (const line of entry.lines) {
+      if (line.accountCode !== accountCode) continue;
+      if (!journalLineMatchesEntity(entry, line, entityId, isEmployee)) continue;
+      debitPaisa += line.debitPaisa;
+      creditPaisa += line.creditPaisa;
+    }
+  }
+  return {
+    debitPaisa,
+    creditPaisa,
+    signedPaisa: debitPaisa - creditPaisa,
+  };
+}
+
 export function computeContactPositionAtDate(
   contactId: string,
   journals: JournalEntry[],
@@ -311,13 +352,11 @@ export function computeContactPositionAtDate(
   netPositionPaisa: number;
   sides: ContactSideBalances;
 } {
-  const scoped = journals.filter(
-    (j) => j.contactId === contactId && (!asOfDate || j.date <= asOfDate),
-  );
+  const scoped = asOfDate ? journals.filter((j) => j.date <= asOfDate) : journals;
 
   if (roleScope === 'employee') {
-    const staffAdvance = sumAccountDrCr(scoped, '1120').signedPaisa;
-    const salaryPayable = -sumAccountDrCr(scoped, '2040').signedPaisa;
+    const staffAdvance = sumEntityAccountDrCr(scoped, contactId, '1120', true).signedPaisa;
+    const salaryPayable = -sumEntityAccountDrCr(scoped, contactId, '2040', true).signedPaisa;
     const receivablePaisa = Math.max(staffAdvance, 0) + Math.max(-salaryPayable, 0);
     const payablePaisa = Math.max(salaryPayable, 0) + Math.max(-staffAdvance, 0);
     return {
@@ -334,12 +373,14 @@ export function computeContactPositionAtDate(
     };
   }
 
-  const ar = roleScope === 'supplier' ? 0 : sumAccountDrCr(scoped, '1100').signedPaisa;
-  const ap = roleScope === 'client' ? 0 : -sumAccountDrCr(scoped, '2000').signedPaisa;
+  const ar =
+    roleScope === 'supplier' ? 0 : sumEntityAccountDrCr(scoped, contactId, '1100', false).signedPaisa;
+  const ap =
+    roleScope === 'client' ? 0 : -sumEntityAccountDrCr(scoped, contactId, '2000', false).signedPaisa;
   const sa =
-    roleScope === 'client' ? 0 : sumAccountDrCr(scoped, '1110').signedPaisa;
+    roleScope === 'client' ? 0 : sumEntityAccountDrCr(scoped, contactId, '1110', false).signedPaisa;
   const ca =
-    roleScope === 'supplier' ? 0 : -sumAccountDrCr(scoped, '2010').signedPaisa;
+    roleScope === 'supplier' ? 0 : -sumEntityAccountDrCr(scoped, contactId, '2010', false).signedPaisa;
 
   const receivablePaisa =
     Math.max(ar, 0) + Math.max(sa, 0) + Math.max(-ap, 0) + Math.max(-ca, 0);

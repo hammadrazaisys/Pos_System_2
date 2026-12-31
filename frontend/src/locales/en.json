@@ -1075,7 +1075,15 @@
     "salaryPayable": "Salary Payable",
     "arSide": "AR",
     "apSide": "AP",
-    "periodRangeHint": "Selected date range"
+    "periodRangeHint": "Selected date range",
+    "itemsCol": "Items",
+    "productProfitabilityTitle": "Product & Category Profitability (FIFO Gross Margin)",
+    "pnlProductFilterScope": "Category & Product filters apply only to Product Profitability below; the Profit & Loss statement shows total workspace GL accounts.",
+    "soldQty": "Sold",
+    "returnedQty": "Returned",
+    "netQty": "Net Qty",
+    "fifoCogs": "FIFO COGS",
+    "grossMargin": "Margin %"
   },
   "utilities": {
     "closedDayNotAllowed": "This business day has been closed. Entries cannot be posted to closed dates.",

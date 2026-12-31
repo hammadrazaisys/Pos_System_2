@@ -43,15 +43,33 @@ describe('I1 HTTP ERP service (local backend adapter)', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     setSessionToken(null);
+    delete window.electronDesktop;
   });
 
-  it('only ever targets a loopback address', () => {
+  it('allows loopback and explicit HTTPS origins in browser mode, and stays strictly loopback-only in Electron desktop mode', () => {
+    delete window.electronDesktop;
     expect(resolveApiBaseUrl()).toBe('http://127.0.0.1:4001');
     window.__ERP_API_BASE_URL__ = 'http://127.0.0.1:51234/';
     expect(resolveApiBaseUrl()).toBe('http://127.0.0.1:51234');
-    window.__ERP_API_BASE_URL__ = 'https://erp.example.com';
-    expect(resolveApiBaseUrl()).toBe('http://127.0.0.1:4001');
+    window.__ERP_API_BASE_URL__ = 'https://erp.example.com/';
+    expect(resolveApiBaseUrl()).toBe('https://erp.example.com');
     window.__ERP_API_BASE_URL__ = 'http://192.168.1.20:4000';
+    expect(resolveApiBaseUrl()).toBe('http://127.0.0.1:4001');
+    window.__ERP_API_BASE_URL__ = 'http://erp.example.com';
+    expect(resolveApiBaseUrl()).toBe('http://127.0.0.1:4001');
+
+    // Electron desktop shell must reject non-loopback origins including HTTPS
+    const mockDesktop = (apiBaseUrl: string) => {
+      window.electronDesktop = {
+        isDesktop: true,
+        getApiConfig: () => ({ apiBaseUrl, desktopToken: 'desktop-test-token-123456' }),
+      } as unknown as Window['electronDesktop'];
+    };
+    mockDesktop('http://127.0.0.1:51234/');
+    expect(resolveApiBaseUrl()).toBe('http://127.0.0.1:51234');
+    mockDesktop('https://erp.example.com');
+    expect(resolveApiBaseUrl()).toBe('http://127.0.0.1:4001');
+    mockDesktop('http://192.168.1.20:4000');
     expect(resolveApiBaseUrl()).toBe('http://127.0.0.1:4001');
   });
 

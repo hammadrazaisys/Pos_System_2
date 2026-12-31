@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import request from 'supertest';
-import { app } from '../src/app';
+import { app, createApp } from '../src/app';
 import { parseEnv } from '../src/config/env';
 import { connectWithRetry, createPrismaClient, disconnectPrisma, prisma } from '../src/lib/prisma';
 import { shutdown } from '../src/server';
@@ -128,6 +128,76 @@ describe('Backend foundation, startup, PRAGMAs, and error handling', () => {
         NODE_ENV: 'production',
       }),
     ).toThrow(/16 characters/i);
+
+    const desktopDefaults = parseEnv({
+      PORT: '4000',
+      HOST: '127.0.0.1',
+      DATABASE_URL: 'file:./erp.db',
+      JWT_SECRET: 'a_very_strong_test_secret_123456',
+      NODE_ENV: 'production',
+    });
+    expect(desktopDefaults.ERP_CLOUD_UAT_MODE).toBe(false);
+
+    const cloudEnv = parseEnv({
+      PORT: '8080',
+      HOST: '0.0.0.0',
+      DATABASE_URL: 'file:/data/erp.sqlite',
+      JWT_SECRET: 'a_very_strong_test_secret_123456',
+      NODE_ENV: 'production',
+      ERP_CLOUD_UAT_MODE: 'true',
+      ERP_ALLOWED_ORIGIN: 'https://pos-system-2-backend.vercel.app',
+    });
+    expect(cloudEnv.ERP_CLOUD_UAT_MODE).toBe(true);
+    expect(cloudEnv.HOST).toBe('0.0.0.0');
+    expect(cloudEnv.ERP_ALLOWED_ORIGIN).toBe('https://pos-system-2-backend.vercel.app');
+  });
+
+  it('enables trust proxy, exact CORS origin, and per-IP login rate limiting behind Railway proxy in cloud UAT mode', async () => {
+    const cloudApp = createApp({
+      cloudUatMode: true,
+      allowedOrigin: 'https://pos-system-2-backend.vercel.app',
+      loginRateLimitWindowMs: 60_000,
+      loginRateLimitMax: 2,
+    });
+    expect(cloudApp.get('trust proxy')).toBe(1);
+
+    // Allowed Vercel origin succeeds with exact ACAO header
+    const okOrigin = await request(cloudApp)
+      .get('/api/health')
+      .set('Origin', 'https://pos-system-2-backend.vercel.app');
+    expect(okOrigin.status).toBe(200);
+    expect(okOrigin.headers['access-control-allow-origin']).toBe(
+      'https://pos-system-2-backend.vercel.app',
+    );
+
+    // Disallowed external origin is rejected
+    const badOrigin = await request(cloudApp)
+      .get('/api/health')
+      .set('Origin', 'https://evil.example.com');
+    expect(badOrigin.status).toBe(403);
+
+    // Per-IP rate limiting uses X-Forwarded-For accurately behind 1 proxy hop
+    const ip1First = await request(cloudApp)
+      .post('/api/auth/login')
+      .set('X-Forwarded-For', '203.0.113.10')
+      .send({ username: 'nobody', password: 'wrong' });
+    const ip1Second = await request(cloudApp)
+      .post('/api/auth/login')
+      .set('X-Forwarded-For', '203.0.113.10')
+      .send({ username: 'nobody', password: 'wrong' });
+    const ip1Third = await request(cloudApp)
+      .post('/api/auth/login')
+      .set('X-Forwarded-For', '203.0.113.10')
+      .send({ username: 'nobody', password: 'wrong' });
+    const ip2First = await request(cloudApp)
+      .post('/api/auth/login')
+      .set('X-Forwarded-For', '203.0.113.20')
+      .send({ username: 'nobody', password: 'wrong' });
+
+    expect(ip1First.status).toBe(401);
+    expect(ip1Second.status).toBe(401);
+    expect(ip1Third.status).toBe(429);
+    expect(ip2First.status).toBe(401);
   });
 
   it('persists workspace settings across Prisma disconnect and reconnect and supports graceful shutdown', async () => {

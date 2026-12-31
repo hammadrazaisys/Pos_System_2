@@ -145,6 +145,7 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv): EnvConfig {
     NODE_ENV: value.NODE_ENV as EnvConfig['NODE_ENV'],
     ERP_DESKTOP_TOKEN: (value.ERP_DESKTOP_TOKEN as string | undefined)?.trim() || undefined,
     ERP_ALLOWED_ORIGIN: (value.ERP_ALLOWED_ORIGIN as string | undefined)?.trim() || undefined,
+    ERP_CLOUD_UAT_MODE: Boolean(value.ERP_CLOUD_UAT_MODE),
   };
 }
 
